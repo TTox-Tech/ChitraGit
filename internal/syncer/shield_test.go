@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TTox-Tech/chitragit/internal/core"
 )
@@ -149,5 +150,24 @@ func TestShieldFailureOrKillLeavesRepoAsItWas(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(git(t, local, "rev-parse", "--absolute-git-dir"), markerFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Error("a kill during inspect left an update marker")
+	}
+}
+
+// A trusted repo is synced as if Shield were off: the hook is never asked.
+func TestShieldSkipsTrustedRepo(t *testing.T) {
+	f := newFixture(t)
+	local := f.clone(t)
+	f.commit("evil.txt", "payload")
+	f.push("main")
+	bad := git(t, f.dev, "rev-parse", "HEAD")
+
+	var calls []string
+	opts := Options{Shield: blockSHA(bad, &calls), RetryDelay: time.Millisecond}
+	res := Run(context.Background(), runner(t), []Job{{Repo: core.Repo{Path: "r", Kind: core.KindNormal}, Dir: local, Trusted: true}}, opts, nil)[0]
+	if res.Outcome != Updated || git(t, local, "rev-parse", "HEAD") != bad {
+		t.Fatalf("got %s/%s: %s", res.Outcome, res.Status, res.Reason)
+	}
+	if len(calls) != 0 {
+		t.Errorf("Shield was asked about a trusted repo: %q", calls)
 	}
 }
