@@ -26,6 +26,7 @@ type Config struct {
 	Notify    NotifyConfig    `toml:"notify"`
 	Audit     AuditConfig     `toml:"audit"`
 	Retention RetentionConfig `toml:"retention"`
+	Shield    ShieldConfig    `toml:"shield"`
 }
 
 type SyncConfig struct {
@@ -87,6 +88,14 @@ type RetentionConfig struct {
 	KeepLast   int `toml:"keep_last" doc:"keep the newest N snapshots of each repo (at least 1)"`
 	KeepDaily  int `toml:"keep_daily" doc:"keep the newest snapshot of each of the last N days that have one"`
 	KeepWeekly int `toml:"keep_weekly" doc:"keep the newest snapshot of each of the last N weeks that have one"`
+}
+
+// ShieldConfig is KodeKavach Shield's policy. A pattern is a glob over
+// host/owner/repo (github.com/torvalds/linux) or owner/repo (torvalds/*).
+// Deny wins over allow.
+type ShieldConfig struct {
+	Allow []string `toml:"allow" doc:"repos Shield trusts: cloned and synced without its checks, e.g. github.com/my-org/*"`
+	Deny  []string `toml:"deny" doc:"repos never cloned and never updated on disk; checked before any network call"`
 }
 
 // Defaults returns the built-in configuration.
