@@ -95,13 +95,28 @@ func Sync(ctx context.Context, req SyncRequest, git *gitx.Runner, st *store.Stor
 			only[id] = true
 		}
 	}
+	var policy ShieldPolicy
+	if req.Baseline != nil {
+		policy = req.Baseline.Policy
+	}
+	decisions, err := Decisions(ctx, st, repos, policy)
+	if err != nil {
+		return nil, err
+	}
 	var baseline *BaselineReport
 	if req.Baseline != nil && mode != "dry-run" {
-		if baseline, err = Baseline(ctx, req.Root, repos, req.Baseline, git, st); err != nil {
+		// The policy already decided on allowed and denied repos.
+		judge := make([]core.Repo, 0, len(repos))
+		for _, r := range repos {
+			if decisions[r.ID] == "" {
+				judge = append(judge, r)
+			}
+		}
+		if baseline, err = Baseline(ctx, req.Root, judge, req.Baseline, git, st); err != nil {
 			return nil, err
 		}
 	}
-	holds, err := Holds(ctx, st)
+	holds, err := Holds(ctx, st, decisions)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +131,8 @@ func Sync(ctx context.Context, req SyncRequest, git *gitx.Runner, st *store.Stor
 				continue
 			}
 		}
-		jobs = append(jobs, syncer.Job{Repo: r, Dir: filepath.Join(req.Root, filepath.FromSlash(r.Path)), Hold: holds[r.ID]})
+		jobs = append(jobs, syncer.Job{Repo: r, Dir: filepath.Join(req.Root, filepath.FromSlash(r.Path)), Hold: holds[r.ID],
+			Trusted: decisions[r.ID] == PolicyAllow})
 		ids = append(ids, r.ID)
 	}
 
