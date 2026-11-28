@@ -94,8 +94,8 @@ type RetentionConfig struct {
 // host/owner/repo (github.com/torvalds/linux) or owner/repo (torvalds/*).
 // Deny wins over allow.
 type ShieldConfig struct {
-	Allow []string `toml:"allow" doc:"repos Shield trusts: cloned and synced without its checks, e.g. github.com/my-org/*"`
-	Deny  []string `toml:"deny" doc:"repos never cloned and never updated on disk; checked before any network call"`
+	Allow []string `toml:"allow" doc:"repos Shield trusts: cloned and synced without its checks, e.g. github.com/my-org/*; deny wins"`
+	Deny  []string `toml:"deny" doc:"repos never cloned (refused before any network call); ones already on disk are fetched but held: no branch moves, no file changes"`
 }
 
 // Defaults returns the built-in configuration.
