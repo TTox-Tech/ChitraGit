@@ -197,7 +197,7 @@ func (a *app) syncCmd() *cobra.Command {
 				}
 			}
 
-			opts, shield, err := s.SyncOptions()
+			opts, shield, err := s.SyncOptions(s.Git)
 			if err != nil {
 				return err
 			}
