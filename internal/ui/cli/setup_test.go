@@ -28,10 +28,10 @@ func TestLocalBackendSetup(t *testing.T) {
 			return nil, nil, nil
 		}}}
 	a.setupOutput()
-	b := &localBackend{a: a}
+	b := newLocalBackend(a)
 	defer func() {
 		if s := b.sess(); s != nil {
-			s.close()
+			s.Close()
 		}
 	}()
 
@@ -60,7 +60,7 @@ func TestLocalBackendSetup(t *testing.T) {
 		t.Fatalf("SaveSetting = %q %v", file, err)
 	}
 	cfg, _, err := b.Settings()
-	if err != nil || cfg.Sync.Workers != 6 || b.sess().cfg.Sync.Workers != 6 {
+	if err != nil || cfg.Sync.Workers != 6 || b.sess().Cfg.Sync.Workers != 6 {
 		t.Fatalf("Settings after save: %v %v", cfg, err)
 	}
 	_, err = b.SaveSetting("sync.mode", "yolo", false)

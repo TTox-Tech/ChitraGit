@@ -34,12 +34,12 @@ func (a *app) verifyCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			git, _, err := engine.Git(ctx, 0)
 			if err != nil {
 				return err
 			}
-			rep, err := engine.Verify(ctx, s.arc.Root, git, s.st, opts)
+			rep, err := engine.Verify(ctx, s.Arc.Root, git, s.St, opts)
 			if err != nil {
 				return err
 			}

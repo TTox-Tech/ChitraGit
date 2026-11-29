@@ -23,7 +23,7 @@ func (a *app) blameCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			o, err := findObject(ctx, s, args[0])
 			if err != nil {
 				return err

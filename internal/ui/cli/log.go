@@ -49,21 +49,21 @@ func (a *app) logCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			if repo != "" {
-				r, err := s.st.FindRepo(ctx, repo)
+				r, err := s.St.FindRepo(ctx, repo)
 				if err != nil {
 					return err
 				}
 				f.RepoID = r.ID
 			}
-			entries, err := s.st.Ledger(ctx, f)
+			entries, err := s.St.Ledger(ctx, f)
 			if err != nil {
 				return err
 			}
 			var check *engine.LedgerCheck
 			if verify {
-				c, err := s.st.VerifyLedger(ctx)
+				c, err := s.St.VerifyLedger(ctx)
 				if err != nil {
 					return err
 				}

@@ -36,21 +36,21 @@ func (a *app) restoreCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			if s.git == nil { // a dry run reads git without taking the archive lock
-				if s.git, _, err = engine.Git(ctx, 0); err != nil {
+			defer s.Close()
+			if s.Git == nil { // a dry run reads git without taking the archive lock
+				if s.Git, _, err = engine.Git(ctx, 0); err != nil {
 					return err
 				}
 			}
-			r, err := s.st.FindRepo(ctx, args[0])
+			r, err := s.St.FindRepo(ctx, args[0])
 			if err != nil {
 				return err
 			}
-			id, err := engine.SnapshotID(ctx, s.st, r, to)
+			id, err := engine.SnapshotID(ctx, s.St, r, to)
 			if err != nil {
 				return err
 			}
-			plan, err := engine.PlanRestore(ctx, s.arc.Root, r, id, s.git, s.st)
+			plan, err := engine.PlanRestore(ctx, s.Arc.Root, r, id, s.Git, s.St)
 			if err != nil {
 				return err
 			}
@@ -76,7 +76,7 @@ func (a *app) restoreCmd() *cobra.Command {
 					return &usageError{fmt.Errorf("not restored")}
 				}
 			}
-			if err := engine.Restore(ctx, s.arc.Root, r, plan, stash, s.git, s.st); err != nil {
+			if err := engine.Restore(ctx, s.Arc.Root, r, plan, stash, s.Git, s.St); err != nil {
 				return err
 			}
 			if a.jsonOut {

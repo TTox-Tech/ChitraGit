@@ -21,7 +21,7 @@ import (
 
 func (b *localBackend) ArchiveRoot() string {
 	if s := b.sess(); s != nil {
-		return s.arc.Root
+		return s.Arc.Root
 	}
 	return ""
 }
@@ -41,12 +41,10 @@ func (b *localBackend) InitArchive(ctx context.Context, path string) (string, er
 	if err != nil {
 		return "", err
 	}
-	b.smu.Lock()
-	old := b.s
-	b.s = s
-	b.smu.Unlock()
+	old := b.Session()
+	b.SetSession(s)
 	if old != nil {
-		old.close()
+		old.Close()
 	}
 	return arc.Root, nil
 }
@@ -65,11 +63,11 @@ func (b *localBackend) Scan(ctx context.Context) (tui.ScanSummary, error) {
 		return tui.ScanSummary{}, err
 	}
 	defer func() { _ = l.Release() }()
-	rep, err := engine.Scan(ctx, s.arc.Root, s.scanOptions(), git, s.st)
+	rep, err := engine.Scan(ctx, s.Arc.Root, s.ScanOptions(), git, s.St)
 	if err != nil {
 		return tui.ScanSummary{}, err
 	}
-	repos, err := s.st.Repos(ctx)
+	repos, err := s.St.Repos(ctx)
 	if err != nil {
 		return tui.ScanSummary{}, err
 	}
@@ -91,14 +89,14 @@ func (b *localBackend) Settings() (*config.Config, []string, error) {
 	var arc *engine.Archive
 	s := b.sess()
 	if s != nil {
-		arc = s.arc
+		arc = s.Arc
 	}
 	cfg, warnings, err := b.a.loadConfig(arc)
 	if err != nil {
 		return nil, nil, flatten(err)
 	}
 	if s != nil {
-		s.cfg = cfg // the next sync uses what was just saved
+		s.Cfg = cfg // the next sync uses what was just saved
 	}
 	out := make([]string, 0, len(warnings))
 	for _, w := range warnings {
@@ -110,7 +108,7 @@ func (b *localBackend) Settings() (*config.Config, []string, error) {
 func (b *localBackend) SaveSetting(key, value string, user bool) (string, error) {
 	file, err := platform.UserConfigFile()
 	if s := b.sess(); s != nil && !user {
-		file = s.arc.ConfigFile()
+		file = s.Arc.ConfigFile()
 	}
 	if err != nil {
 		return "", err
@@ -130,7 +128,7 @@ func (b *localBackend) Schedule(ctx context.Context) (tui.ScheduleInfo, error) {
 	if err != nil {
 		return tui.ScheduleInfo{}, err
 	}
-	spec, err := engine.LoadSchedule(s.arc.Meta())
+	spec, err := engine.LoadSchedule(s.Arc.Meta())
 	if err != nil || spec == nil {
 		return tui.ScheduleInfo{Backend: backend.Name()}, err
 	}
@@ -148,14 +146,14 @@ func (b *localBackend) SetSchedule(ctx context.Context, c tui.ScheduleChoice) (t
 		return tui.ScheduleInfo{}, engine.ErrNoArchive
 	}
 	if c.Frequency == "" {
-		backend, err := b.a.removeSchedule(ctx, s.arc)
+		backend, err := b.a.removeSchedule(ctx, s.Arc)
 		if err != nil {
 			return tui.ScheduleInfo{}, flatten(err)
 		}
 		return tui.ScheduleInfo{Backend: backend.Name()}, nil
 	}
 	spec := engine.ScheduleSpec{Frequency: c.Frequency, Hour: c.Hour, Minute: c.Minute, Weekday: c.Weekday}
-	backend, err := b.a.installSchedule(ctx, s.arc, &spec, "")
+	backend, err := b.a.installSchedule(ctx, s.Arc, &spec, "")
 	if err != nil {
 		return tui.ScheduleInfo{}, flatten(err)
 	}

@@ -34,16 +34,16 @@ func (a *app) retentionCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			git := s.git
+			defer s.Close()
+			git := s.Git
 			if git == nil {
 				if git, _, err = engine.Git(ctx, 0); err != nil {
 					return err
 				}
 			}
-			rc := s.cfg.Retention
+			rc := s.Cfg.Retention
 			p := engine.RetentionPolicy{KeepLast: rc.KeepLast, KeepDaily: rc.KeepDaily, KeepWeekly: rc.KeepWeekly}
-			rep, err := engine.Retention(ctx, s.arc.Root, git, s.st, p, apply)
+			rep, err := engine.Retention(ctx, s.Arc.Root, git, s.St, p, apply)
 			if err != nil {
 				return err
 			}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/TTox-Tech/chitragit/internal/core"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/i18n"
 )
 
@@ -33,11 +34,11 @@ func (a *app) shieldCmd() *cobra.Command {
 				return err
 			}
 			a.printWarnings(warnings)
-			opts, err := shieldOptions()
+			opts, err := frontend.ShieldOptions()
 			if err != nil {
 				return err
 			}
-			rep, err := engine.PreCheck(ctx, args[0], registry(ctx, cfg), opts)
+			rep, err := engine.PreCheck(ctx, args[0], frontend.Registry(ctx, cfg), opts)
 			var skip *engine.PreCheckSkipped
 			if errors.As(err, &skip) {
 				if a.jsonOut {

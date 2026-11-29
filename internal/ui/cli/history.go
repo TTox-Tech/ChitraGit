@@ -25,12 +25,12 @@ func (a *app) historyCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			r, err := s.st.FindRepo(ctx, args[0])
+			defer s.Close()
+			r, err := s.St.FindRepo(ctx, args[0])
 			if err != nil {
 				return err
 			}
-			list, err := s.st.Timeline(ctx, r.ID, limit)
+			list, err := s.St.Timeline(ctx, r.ID, limit)
 			if err != nil {
 				return err
 			}

@@ -4,17 +4,14 @@ import (
 	"context"
 	"errors"
 	"os"
-	"sync"
-	"time"
 
 	"golang.org/x/term"
 
 	"github.com/TTox-Tech/chitragit/internal/config"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/platform"
 	"github.com/TTox-Tech/chitragit/internal/ui/tui"
-
-	"github.com/TTox-Tech/chitragit/internal/core"
 )
 
 // interactive reports whether the TUI can start: both ends of the
@@ -28,17 +25,13 @@ func (a *app) interactive() bool {
 // scheduled run. With no archive yet, or an archive that was never
 // scanned, the first-run wizard opens first (PRD F16).
 func (a *app) runTUI(ctx context.Context) error {
-	b := &localBackend{a: a}
-	defer func() {
-		if b.s != nil {
-			b.sess().close()
-		}
-	}()
+	b := newLocalBackend(a)
+	defer b.Close()
 	s, err := a.open(ctx, "", false)
 	firstRun := false
 	switch {
 	case err == nil:
-		b.s = s
+		b.SetSession(s)
 		firstRun, err = neverScanned(ctx, s)
 		if err != nil {
 			return err
@@ -50,20 +43,20 @@ func (a *app) runTUI(ctx context.Context) error {
 	}
 	firstRun = firstRun && !a.noWizard
 	cfg := (*config.Config)(nil)
-	if b.s != nil {
-		cfg = b.sess().cfg
+	if b.Session() != nil {
+		cfg = b.sess().Cfg
 	} else if cfg, _, err = a.loadConfig(nil); err != nil {
 		return err
 	}
-	if b.s == nil && !firstRun {
+	if b.Session() == nil && !firstRun {
 		return engine.ErrNoArchive
 	}
 	wd, _ := os.Getwd()
 	t := platform.DetectTerminal()
 	t.NoColor = t.NoColor || a.noColor
 	root := ""
-	if b.s != nil {
-		root = b.sess().arc.Root
+	if b.Session() != nil {
+		root = b.sess().Arc.Root
 	}
 	return tui.Run(ctx, tui.Options{
 		Backend:    b,
@@ -80,133 +73,42 @@ func (a *app) runTUI(ctx context.Context) error {
 
 // neverScanned reports whether an archive has no repos and no sync yet.
 func neverScanned(ctx context.Context, s *session) (bool, error) {
-	repos, err := s.st.Repos(ctx)
+	repos, err := s.St.Repos(ctx)
 	if err != nil || len(repos) > 0 {
 		return false, err
 	}
-	last, err := s.st.LastRun(ctx)
+	last, err := s.St.LastRun(ctx)
 	return last == nil, err
 }
 
-// localBackend serves the TUI from an archive on this machine. Before the
-// wizard creates an archive, s is nil and the archive looks empty.
+// localBackend serves the TUI from an archive on this machine, through
+// the same frontend.Local the desktop app uses.
 type localBackend struct {
 	a *app
-
-	smu sync.RWMutex
-	s   *session // replaced when the wizard opens a new archive
-
-	mu  sync.Mutex
-	git *engine.GitRunner
+	*frontend.Local
 }
 
-func (b *localBackend) sess() *session {
-	b.smu.RLock()
-	defer b.smu.RUnlock()
-	return b.s
+func newLocalBackend(a *app) *localBackend {
+	return &localBackend{a: a, Local: frontend.NewLocal(nil, "chitragit (interactive)")}
 }
 
-func (b *localBackend) Repos(ctx context.Context) ([]core.Repo, error) {
-	if b.sess() == nil {
-		return nil, nil
-	}
-	return b.sess().st.Repos(ctx)
-}
+func (b *localBackend) sess() *session { return b.Session() }
 
-// runner finds git and checks its version once, on first use.
-func (b *localBackend) runner(ctx context.Context) (*engine.GitRunner, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.git != nil {
-		return b.git, nil
-	}
-	git, v, err := engine.Git(ctx, 0)
-	if err != nil {
-		return nil, err
-	}
-	if s := b.sess(); s != nil {
-		if s.cfg.Sync.LFS == "always" {
-			git.DownloadLFS()
-		}
-		if len(v.KnownCVEs()) > 0 { // doctor explains why
-			s.cfg.Sync.Submodules = false
-		}
-	}
-	b.git = git
-	return git, nil
-}
+func (b *localBackend) runner(ctx context.Context) (*engine.GitRunner, error) { return b.Runner(ctx) }
 
-// lock takes the archive lock for one operation.
-func (b *localBackend) lock() (*engine.ArchiveLock, error) {
-	return b.sess().arc.Acquire("chitragit (interactive)")
-}
+func (b *localBackend) lock() (*engine.ArchiveLock, error) { return b.Lock() }
 
 func (b *localBackend) Interrupted(ctx context.Context) (*tui.Interrupted, error) {
-	if b.sess() == nil {
-		return nil, nil
-	}
-	// A run marked "running" is only dead if nobody holds the lock.
-	l, err := b.lock()
-	var locked *engine.LockedError
-	if errors.As(err, &locked) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = l.Release() }()
-	run, err := b.sess().st.LastUnfinishedRun(ctx)
+	run, err := b.Local.Interrupted(ctx)
 	if err != nil || run == nil {
 		return nil, err
 	}
-	started, _ := time.Parse(time.RFC3339Nano, run.StartedAt)
-	return &tui.Interrupted{RunID: run.ID, StartedAt: started, Total: run.Total, Pending: len(run.Pending)}, nil
-}
-
-func (b *localBackend) Discard(ctx context.Context, runID int64) error {
-	l, err := b.lock()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = l.Release() }()
-	return b.sess().st.SetRunState(ctx, runID, "discarded")
+	return &tui.Interrupted{RunID: run.RunID, StartedAt: run.StartedAt, Total: run.Total, Pending: run.Pending}, nil
 }
 
 func (b *localBackend) Sync(ctx context.Context, req tui.SyncStart, listen func(tui.SyncUpdate)) (*engine.SyncReport, error) {
-	if b.sess() == nil {
-		return nil, engine.ErrNoArchive
-	}
-	git, err := b.runner(ctx)
-	if err != nil {
-		return nil, err
-	}
-	l, err := b.lock()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = l.Release() }()
-
-	rep, err := engine.Scan(ctx, b.sess().arc.Root, b.sess().scanOptions(), git, b.sess().st)
-	if err != nil {
-		return nil, err
-	}
-	listen(tui.SyncUpdate{Scanned: rep})
-
-	opts, shield, err := b.sess().syncOptions()
-	if err != nil {
-		return nil, err
-	}
-	opts.Gate = req.Gate
-	onInterrupted := req.OnInterrupted
-	if onInterrupted == "" {
-		onInterrupted = b.sess().cfg.Sync.OnInterrupted
-	}
-	s := b.sess()
-	sreq := engine.SyncRequest{
-		Root: s.arc.Root, IDs: req.IDs, OnInterrupted: onInterrupted, Options: opts, Baseline: shield,
-		Listen:  func(e engine.SyncEvent) { listen(tui.SyncUpdate{Event: &e}) },
-		Planned: func(n int) { listen(tui.SyncUpdate{Planned: &n}) },
-	}
-	s.withProviders(ctx, &sreq)
-	return engine.Sync(ctx, sreq, git, s.st)
+	return b.Local.Sync(ctx, frontend.SyncStart{IDs: req.IDs, OnInterrupted: req.OnInterrupted, Gate: req.Gate},
+		func(u frontend.SyncUpdate) {
+			listen(tui.SyncUpdate{Scanned: u.Scanned, Planned: u.Planned, Event: u.Event})
+		})
 }

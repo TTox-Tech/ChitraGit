@@ -101,8 +101,8 @@ func (a *app) showCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			r, err := s.st.FindRepo(ctx, args[0])
+			defer s.Close()
+			r, err := s.St.FindRepo(ctx, args[0])
 			if err != nil && strings.ContainsAny(args[0], "@:") {
 				o, oerr := findObject(ctx, s, args[0])
 				if oerr != nil {
@@ -119,17 +119,17 @@ func (a *app) showCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			info, err := s.st.RepoInfo(ctx, r.ID)
+			info, err := s.St.RepoInfo(ctx, r.ID)
 			if err != nil {
 				return err
 			}
 			out := showJSON{Schema: jsonSchema, RepoInfo: info, Commits: []engine.Commit{}, Refs: []engine.Ref{}}
-			if m, ok, err := s.st.RepoMeta(ctx, r.ID); err != nil {
+			if m, ok, err := s.St.RepoMeta(ctx, r.ID); err != nil {
 				return err
 			} else if ok {
 				out.Meta = &m
 			}
-			if out.History, err = s.st.RepoHistory(ctx, r.ID, 10); err != nil {
+			if out.History, err = s.St.RepoHistory(ctx, r.ID, 10); err != nil {
 				return err
 			}
 
@@ -139,7 +139,7 @@ func (a *app) showCmd() *cobra.Command {
 			if !info.Missing {
 				var g *engine.GitRunner
 				if g, gitErr = readGit(ctx); gitErr == nil {
-					dir := engine.RepoDir(s.arc.Root, r)
+					dir := engine.RepoDir(s.Arc.Root, r)
 					var cs []engine.Commit
 					if cs, gitErr = engine.Commits(ctx, g, dir, "", commits); gitErr == nil {
 						out.Commits = append(out.Commits, cs...)
@@ -335,15 +335,15 @@ func (a *app) activityCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			if repo != "" {
-				r, err := s.st.FindRepo(ctx, repo)
+				r, err := s.St.FindRepo(ctx, repo)
 				if err != nil {
 					return err
 				}
 				f.RepoID = r.ID
 			}
-			feed, err := s.st.Activity(ctx, f)
+			feed, err := s.St.Activity(ctx, f)
 			if err != nil {
 				return err
 			}
@@ -444,21 +444,21 @@ func (a *app) healthCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			staleAfter := time.Duration(s.cfg.Guardian.StaleAfter)
+			defer s.Close()
+			staleAfter := time.Duration(s.Cfg.Guardian.StaleAfter)
 			if card != "" {
-				return a.printCard(ctx, s.st, card, staleAfter)
+				return a.printCard(ctx, s.St, card, staleAfter)
 			}
 			if measure {
-				repos, err := s.st.Repos(ctx)
+				repos, err := s.St.Repos(ctx)
 				if err != nil {
 					return err
 				}
-				if err := engine.MeasureSizes(ctx, s.arc.Root, repos, s.st); err != nil {
+				if err := engine.MeasureSizes(ctx, s.Arc.Root, repos, s.St); err != nil {
 					return err
 				}
 			}
-			h, err := s.st.Health(ctx, staleAfter)
+			h, err := s.St.Health(ctx, staleAfter)
 			if err != nil {
 				return err
 			}
@@ -595,16 +595,16 @@ func (a *app) labelCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				defer s.close()
-				repos, err := pickRepos(ctx, s.st, args[1:], only)
+				defer s.Close()
+				repos, err := pickRepos(ctx, s.St, args[1:], only)
 				if err != nil {
 					return err
 				}
 				tags := strings.Split(args[0], ",")
 				if add {
-					err = s.st.AddTags(ctx, ids(repos), tags)
+					err = s.St.AddTags(ctx, ids(repos), tags)
 				} else {
-					err = s.st.RemoveTags(ctx, ids(repos), tags)
+					err = s.St.RemoveTags(ctx, ids(repos), tags)
 				}
 				if err != nil {
 					return err
@@ -625,13 +625,13 @@ func (a *app) labelCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			if len(args) == 1 {
-				r, err := s.st.FindRepo(ctx, args[0])
+				r, err := s.St.FindRepo(ctx, args[0])
 				if err != nil {
 					return err
 				}
-				tags, err := s.st.Tags(ctx, r.ID)
+				tags, err := s.St.Tags(ctx, r.ID)
 				if err != nil {
 					return err
 				}
@@ -643,7 +643,7 @@ func (a *app) labelCmd() *cobra.Command {
 				}
 				return nil
 			}
-			all, err := s.st.AllTags(ctx)
+			all, err := s.St.AllTags(ctx)
 			if err != nil {
 				return err
 			}
@@ -679,12 +679,12 @@ func (a *app) favCmd(fav bool) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			repos, err := pickRepos(ctx, s.st, args, only)
+			defer s.Close()
+			repos, err := pickRepos(ctx, s.St, args, only)
 			if err != nil {
 				return err
 			}
-			if err := s.st.SetFavourite(ctx, ids(repos), fav); err != nil {
+			if err := s.St.SetFavourite(ctx, ids(repos), fav); err != nil {
 				return err
 			}
 			return a.done(i18n.T("fav."+use+"_done", "count", len(repos)), repos)

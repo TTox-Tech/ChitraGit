@@ -68,7 +68,7 @@ func (a *app) conflictsCmd() *cobra.Command {
 			Args:  argsN(1, 1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				return a.withRepo(cmd.Context(), args[0], func(ctx context.Context, rc *repoConflict) error {
-					s, err := engine.StartResolve(ctx, rc.repo, rc.dir, rc.sess.git, rc.sess.st)
+					s, err := engine.StartResolve(ctx, rc.repo, rc.dir, rc.sess.Git, rc.sess.St)
 					if err != nil {
 						return err
 					}
@@ -143,7 +143,7 @@ func (a *app) conflictsCmd() *cobra.Command {
 			Args:  argsN(1, 1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				return a.inSession(cmd.Context(), args[0], func(ctx context.Context, rc *repoConflict) error {
-					if err := engine.FinishResolve(ctx, rc.repo, rc.s, rc.sess.st); err != nil {
+					if err := engine.FinishResolve(ctx, rc.repo, rc.s, rc.sess.St); err != nil {
 						return err
 					}
 					return a.conflictDone(rc, i18n.T("conflicts.finished"))
@@ -156,7 +156,7 @@ func (a *app) conflictsCmd() *cobra.Command {
 			Args:  argsN(1, 1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				return a.withRepo(cmd.Context(), args[0], func(ctx context.Context, rc *repoConflict) error {
-					ok, err := engine.AbortResolve(ctx, rc.repo, rc.dir, rc.sess.git, rc.sess.st)
+					ok, err := engine.AbortResolve(ctx, rc.repo, rc.dir, rc.sess.Git, rc.sess.St)
 					if err != nil {
 						return err
 					}
@@ -173,7 +173,7 @@ func (a *app) conflictsCmd() *cobra.Command {
 			Args:  argsN(1, 1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				return a.withRepo(cmd.Context(), args[0], func(ctx context.Context, rc *repoConflict) error {
-					if err := engine.DismissConflict(ctx, rc.repo, rc.dir, rc.sess.git, rc.sess.st); err != nil {
+					if err := engine.DismissConflict(ctx, rc.repo, rc.dir, rc.sess.Git, rc.sess.St); err != nil {
 						return err
 					}
 					return a.conflictDone(rc, i18n.T("conflicts.dismissed"))
@@ -199,8 +199,8 @@ func (a *app) withRepo(ctx context.Context, arg string, fn func(context.Context,
 	if err != nil {
 		return err
 	}
-	defer sess.close()
-	repo, dir, err := engine.FindRepo(ctx, sess.arc.Root, arg, sess.st)
+	defer sess.Close()
+	repo, dir, err := engine.FindRepo(ctx, sess.Arc.Root, arg, sess.St)
 	if err != nil {
 		return err
 	}
@@ -210,7 +210,7 @@ func (a *app) withRepo(ctx context.Context, arg string, fn func(context.Context,
 // inSession is withRepo for commands that need an open session.
 func (a *app) inSession(ctx context.Context, arg string, fn func(context.Context, *repoConflict) error) error {
 	return a.withRepo(ctx, arg, func(ctx context.Context, rc *repoConflict) error {
-		s, err := engine.OpenResolve(ctx, rc.dir, rc.sess.git)
+		s, err := engine.OpenResolve(ctx, rc.dir, rc.sess.Git)
 		if err != nil {
 			return err
 		}
@@ -224,8 +224,8 @@ func (a *app) listConflicts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer s.close()
-	list, err := engine.Conflicts(ctx, s.st)
+	defer s.Close()
+	list, err := engine.Conflicts(ctx, s.St)
 	if err != nil {
 		return err
 	}

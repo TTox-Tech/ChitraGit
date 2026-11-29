@@ -26,7 +26,7 @@ type objectArg struct {
 // that names a repo wins, so repo names with "@" or ":" still work.
 func findObject(ctx context.Context, s *session, arg string) (*objectArg, error) {
 	o := &objectArg{rev: "HEAD"}
-	r, err := s.st.FindRepo(ctx, arg)
+	r, err := s.St.FindRepo(ctx, arg)
 	if err != nil {
 		spec := arg
 		if i := strings.Index(spec, ":"); i >= 0 {
@@ -38,7 +38,7 @@ func findObject(ctx context.Context, s *session, arg string) (*objectArg, error)
 		if spec == arg {
 			return nil, err
 		}
-		if r, err = s.st.FindRepo(ctx, spec); err != nil {
+		if r, err = s.St.FindRepo(ctx, spec); err != nil {
 			return nil, err
 		}
 		if o.rev == "" {
@@ -49,7 +49,7 @@ func findObject(ctx context.Context, s *session, arg string) (*objectArg, error)
 		return nil, &core.Error{Category: core.CatConfig, Message: r.Path + " is missing from the archive",
 			Hint: "run `chitragit scan` once it is back"}
 	}
-	o.repo, o.dir = r, engine.RepoDir(s.arc.Root, r)
+	o.repo, o.dir = r, engine.RepoDir(s.Arc.Root, r)
 	if o.git, err = readGit(ctx); err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (a *app) lsTreeCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			o, err := findObject(ctx, s, args[0])
 			if err != nil {
 				return err

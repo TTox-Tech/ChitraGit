@@ -45,8 +45,8 @@ func (a *app) diffCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			if s.git, _, err = engine.Git(ctx, 0); err != nil {
+			defer s.Close()
+			if s.Git, _, err = engine.Git(ctx, 0); err != nil {
 				return err
 			}
 			var diffs []engine.RepoDiff
@@ -65,7 +65,7 @@ func (a *app) diffCmd() *cobra.Command {
 				}
 			} else {
 				if run == 0 {
-					last, err := s.st.LastRun(ctx)
+					last, err := s.St.LastRun(ctx)
 					if err != nil {
 						return err
 					}
@@ -75,7 +75,7 @@ func (a *app) diffCmd() *cobra.Command {
 					}
 					run = last.ID
 				}
-				if diffs, errs, err = engine.DiffRun(ctx, s.arc.Root, run, s.git, s.st); err != nil {
+				if diffs, errs, err = engine.DiffRun(ctx, s.Arc.Root, run, s.Git, s.St); err != nil {
 					return err
 				}
 				if repo != nil {
@@ -121,7 +121,7 @@ func splitDiffArgs(ctx context.Context, s *session, args []string) (*core.Repo, 
 			snaps = append(snaps, arg)
 			continue
 		}
-		r, err := s.st.FindRepo(ctx, arg)
+		r, err := s.St.FindRepo(ctx, arg)
 		switch {
 		case err == nil && repo == nil:
 			repo = &r
@@ -150,11 +150,11 @@ func (a *app) diffSnapshots(ctx context.Context, s *session, snaps []string, rep
 			if err != nil {
 				continue
 			}
-			sn, err := s.st.Snapshot(ctx, id)
+			sn, err := s.St.Snapshot(ctx, id)
 			if err != nil {
 				return nil, nil, err
 			}
-			r, err := s.st.FindRepo(ctx, sn.RepoID)
+			r, err := s.St.FindRepo(ctx, sn.RepoID)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -167,13 +167,13 @@ func (a *app) diffSnapshots(ctx context.Context, s *session, snaps []string, rep
 	}
 	ids := make([]int64, 2)
 	for i, arg := range snaps {
-		id, err := engine.SnapshotID(ctx, s.st, *repo, arg)
+		id, err := engine.SnapshotID(ctx, s.St, *repo, arg)
 		if err != nil {
 			return nil, nil, err
 		}
 		ids[i] = id
 	}
-	d, err := engine.DiffSnapshots(ctx, s.arc.Root, *repo, ids[0], ids[1], s.git, s.st)
+	d, err := engine.DiffSnapshots(ctx, s.Arc.Root, *repo, ids[0], ids[1], s.Git, s.St)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -186,7 +186,7 @@ func (a *app) diffSnapshots(ctx context.Context, s *session, snaps []string, rep
 func (a *app) diffNamed(ctx context.Context, s *session, names []string) ([]engine.RepoDiff, []string, error) {
 	sets := make([]map[string]int64, len(names))
 	for i, name := range names {
-		named, err := s.st.NamedSnapshots(ctx, name)
+		named, err := s.St.NamedSnapshots(ctx, name)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -201,7 +201,7 @@ func (a *app) diffNamed(ctx context.Context, s *session, names []string) ([]engi
 		if _, ok := sets[len(sets)-1][id]; !ok {
 			continue
 		}
-		r, err := s.st.FindRepo(ctx, id)
+		r, err := s.St.FindRepo(ctx, id)
 		if err != nil {
 			continue // removed from the archive since it was named
 		}
@@ -219,7 +219,7 @@ func (a *app) diffNamed(ctx context.Context, s *session, names []string) ([]engi
 		if len(names) == 2 {
 			to = sets[1][r.ID]
 		}
-		d, err := engine.DiffSnapshots(ctx, s.arc.Root, r, sets[0][r.ID], to, s.git, s.st)
+		d, err := engine.DiffSnapshots(ctx, s.Arc.Root, r, sets[0][r.ID], to, s.Git, s.St)
 		if err != nil {
 			errs = append(errs, r.Path+": "+core.Message(err))
 			continue
