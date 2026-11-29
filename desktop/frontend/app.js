@@ -3,6 +3,7 @@
 // always set with textContent, never as HTML.
 import { call, el, tone, ago, size } from "./ui.js";
 import { syncScreen } from "./sync.js";
+import { timeScreen, openRepo } from "./time.js";
 
 const views = {
   async repos(info) {
@@ -14,7 +15,10 @@ const views = {
     if (!info.archive) return startScreen(info);
     return syncScreen(() => { if (current === "sync") show("sync"); });
   },
-  async time() { return comingSoon("Time Machine"); },
+  async time(info) {
+    if (!info.archive) return startScreen(info);
+    return timeScreen(() => { if (current === "time") show("time"); });
+  },
   async shield() { return comingSoon("Shield"); },
 };
 
@@ -68,11 +72,15 @@ function repoRow(r) {
   if (r.rescued) name.append(el("span", { class: "badge rescued" }, "RESCUED"));
   else if (r.locked) name.append(el("span", { class: "badge" }, "locked"));
   if (r.archivedUpstream) name.append(el("span", { class: "badge" }, "archived upstream"));
-  return el("tr", {},
+  const tr = el("tr", { class: "clickable", tabindex: "0", title: "Open in Time Machine" },
     el("td", {}, el("span", { class: "pill " + tone(r.status) }, (r.status || "unknown").replace(/_/g, " "))),
     name,
     el("td", { class: "muted", title: r.lastSynced || "" }, ago(r.lastSynced)),
     el("td", { class: "reason" }, r.reason || ""));
+  const open = () => { openRepo(r.path); show("time"); };
+  tr.addEventListener("click", open);
+  tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+  return tr;
 }
 
 function stat(value, label, kind = "") {
