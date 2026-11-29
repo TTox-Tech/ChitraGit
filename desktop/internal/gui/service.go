@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/TTox-Tech/chitragit/internal/engine"
 	"github.com/TTox-Tech/chitragit/internal/frontend"
@@ -24,7 +25,9 @@ type Service struct {
 
 	mu    sync.Mutex
 	local *frontend.Local
-	err   error // why no archive is open, shown on the start screen
+	err   error                       // why no archive is open, shown on the start screen
+	emit  func(name string, data any) // sends events to the page; nil in tests
+	run   *run                        // the sync this window started, if any
 }
 
 // New serves the archive at path, or the one found from the working
@@ -41,8 +44,13 @@ func (s *Service) Start(ctx context.Context) {
 	s.local, s.err = open(ctx, s.archivePath)
 }
 
-// Stop closes the archive.
+// Stop stops a running sync safely, then closes the archive. If the sync
+// does not end within a minute the database is left open for it: the
+// process is exiting, and the next run sees the run as interrupted.
 func (s *Service) Stop() {
+	if !s.StopAndWait(time.Minute) {
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.local != nil {
