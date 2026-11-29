@@ -3,7 +3,7 @@
 // and `chitragit diff`, and it changes nothing.
 import { call, el, ago } from "./ui.js";
 
-const state = { repo: "", from: 0, to: 0, diff: null };
+const state = { repo: "", from: 0, to: 0, diff: null, notice: "" };
 
 // openRepo is called by the Repos screen when a row is clicked.
 export function openRepo(path) {
@@ -23,6 +23,10 @@ export async function timeScreen(rerender) {
   if (!state.from && snaps.length) {
     const pre = snaps.find((e) => e.snapshot_kind === "pre");
     state.from = (pre || snaps[0]).snapshot;
+  }
+  if (state.notice) {
+    nodes.push(el("div", { class: "card ok-card" }, state.notice));
+    state.notice = "";
   }
   nodes.push(compareBar(h, rerender));
   if (state.diff) nodes.push(diffCard(state.diff));
@@ -90,11 +94,12 @@ function timeline(h, rerender) {
     else if (e.ref) what = `${e.ref}  ${short(e.old)}${e.old && e.new ? " → " : ""}${short(e.new)}${e.commits ? `  ${plural(e.commits, "commit")}` : ""}`;
     const actions = el("td", { class: "actions-cell" });
     if (e.kind === "snapshot") {
-      actions.append(button("From", () => { state.from = e.snapshot; state.diff = null; rerender(); }, state.from === e.snapshot ? "on" : ""),
+      actions.append(button("Restore\u2026", () => restoreDialog(h, e.snapshot, rerender)),
+        button("From", () => { state.from = e.snapshot; state.diff = null; rerender(); }, state.from === e.snapshot ? "on" : ""),
         button("To", () => { state.to = e.snapshot; state.diff = null; rerender(); }, state.to === e.snapshot ? "on" : ""));
     }
     return el("tr", { class: e.kind === "snapshot" ? "snap" : "" },
-      el("td", { class: "muted", title: e.at }, ago(e.at)),
+      el("td", { class: "muted nowrap", title: e.at }, ago(e.at)),
       el("td", {}, e.kind),
       el("td", { class: "mono" }, what),
       actions);
@@ -109,4 +114,58 @@ function button(text, onClick, kind = "") {
   const b = el("button", { class: "btn small " + kind, type: "button" }, text);
   b.addEventListener("click", onClick);
   return b;
+}
+
+// restoreDialog shows what a restore would move and asks before doing it.
+// The Go side plans again under the lock and refuses if anything changed.
+async function restoreDialog(h, snapshot, rerender) {
+  let plan;
+  try {
+    plan = await call("PlanRestore", h.repoId, snapshot);
+  } catch (err) {
+    state.diff = { error: String(err.message || err) };
+    rerender();
+    return;
+  }
+  const dlg = el("dialog", { class: "card wide" });
+  const close = () => dlg.close();
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.append(el("strong", {}, `Restore ${h.path} to snapshot ${snapshot}`));
+  if (!plan.moves.length) {
+    dlg.append(el("p", {}, "The repo already matches this snapshot. Nothing to do."),
+      el("div", { class: "actions" }, button("Close", close)));
+  } else {
+    const stash = el("input", { type: "checkbox", id: "stash" });
+    const status = el("p", { class: "muted small" });
+    const cancel = el("button", { class: "btn", type: "button", autofocus: "" }, "Cancel"); // the safe default
+    cancel.addEventListener("click", close);
+    const go = el("button", { class: "btn primary", type: "button" }, `Restore ${plural(plan.moves.length, "ref")}`);
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      status.textContent = "Restoring\u2026";
+      try {
+        const done = await call("Restore", h.repoId, snapshot, plan.moves, stash.checked);
+        dlg.close();
+        state.diff = null;
+        state.notice = `Restored to snapshot ${snapshot}. Snapshot ${done.pre_snapshot} has the refs from just before, so you can restore that to undo.`;
+        rerender();
+      } catch (err) {
+        status.textContent = String(err.message || err);
+        status.className = "warn-text";
+        go.disabled = false;
+      }
+    });
+    dlg.append(
+      el("p", { class: "muted" }, "These branches and tags move. The current state is saved as a new snapshot first, so this can be undone. No commit is deleted."),
+      el("table", { class: "repos" },
+        el("tbody", {}, ...plan.moves.map((m) => el("tr", {},
+          el("td", {}, el("span", { class: "pill " + (m.from && m.to ? "warn" : m.to ? "ok" : "bad") }, m.from && m.to ? "move" : m.to ? "create" : "delete")),
+          el("td", { class: "path" }, m.ref),
+          el("td", { class: "mono muted" }, m.from && m.to ? `${short(m.from)} \u2192 ${short(m.to)}` : short(m.from || m.to)))))),
+      el("label", { for: "stash", class: "check" }, stash, " Put uncommitted changes aside and back (otherwise a dirty working tree is left alone and the restore stops)"),
+      el("div", { class: "actions" }, cancel, go),
+      status);
+  }
+  document.body.append(dlg);
+  dlg.showModal();
 }
