@@ -59,6 +59,8 @@ type Overview struct {
 	// archive lock; BusyWith names it.
 	Busy     bool   `json:"busy,omitempty"`
 	BusyWith string `json:"busyWith,omitempty"`
+	// Syncing says this window is running a sync.
+	Syncing bool `json:"syncing,omitempty"`
 }
 
 // Overview reads the archive's health and its last sync.
@@ -75,6 +77,9 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 	ov := Overview{Total: h.Total, Cards: h.Cards, DiskTotal: h.DiskTotal, Measured: h.Measured}
 	if len(h.Runs) > 0 {
 		ov.LastRun = &h.Runs[0]
+	}
+	if ov.Syncing = s.SyncState().Running; ov.Syncing {
+		return ov, nil // the lock is ours
 	}
 	ov.Busy, ov.BusyWith, err = busy(l)
 	return ov, err
