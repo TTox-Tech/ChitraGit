@@ -1,0 +1,98 @@
+/* ChitraGit Desktop. Colours and type follow docs/brand.md (ledger palette). */
+@font-face {
+  font-family: "M PLUS Code Latin";
+  src: url("fonts/m-plus-code-latin.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: block;
+}
+
+:root {
+  --bg: #0A0C10;
+  --surface: #111418;
+  --rule: #2B313A;
+  --text: #E6EDF3;
+  --muted: #8B949E;
+  --neel: #3B82F6;
+  --aasmani: #7DD3FC;
+  --sage: #72C795;
+  --amber: #E3B341;
+  --sindoor: #F47067;
+  color-scheme: dark;
+}
+
+/* Dark (ink-black) is the default. Light is ready for a theme setting. */
+:root[data-theme="light"] {
+  --bg: #F6F8FA;
+  --surface: #EEF1F5;
+  --rule: #D0D7DE;
+  --text: #0D1117;
+  --muted: #57606A;
+  --neel: #1D4ED8;
+  --aasmani: #0E6A8C;
+  --sage: #1A7F37;
+  --amber: #9A6700;
+  --sindoor: #CF222E;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 14px/1.5 "M PLUS Code Latin", monospace;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.app { display: grid; grid-template-columns: 220px 1fr; height: 100%; }
+
+nav {
+  background: var(--surface);
+  border-right: 1px solid var(--rule);
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 18px;
+  padding: 0 8px 20px;
+}
+.wordmark img { width: 28px; height: 28px; }
+.wordmark .git { color: var(--neel); }
+
+nav button {
+  all: unset;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+nav button:hover { color: var(--text); }
+nav button[aria-current="page"] { color: var(--text); background: var(--bg); box-shadow: inset 2px 0 0 var(--neel); }
+nav button:focus-visible { outline: 2px solid var(--neel); outline-offset: 2px; }
+nav .spacer { flex: 1; }
+nav .version { color: var(--muted); font-size: 12px; padding: 0 10px; }
+
+main { overflow: auto; padding: 28px 32px; }
+main h1 { font-weight: 600; font-size: 22px; margin: 0 0 4px; }
+main .sub { color: var(--muted); margin: 0 0 24px; }
+
+.card {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 16px 20px;
+  background: var(--surface);
+}
+.card + .card { margin-top: 12px; }
+.card code { color: var(--aasmani); }
+.problem { border-color: var(--sindoor); }
+.problem strong { color: var(--sindoor); }
