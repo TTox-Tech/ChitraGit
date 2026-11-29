@@ -68,6 +68,9 @@ func TestRestoreKeepsUncommittedWork(t *testing.T) {
 	pre, _ := snapshots(h)
 	git(t, "-C", clone, "config", "user.email", "t@example.com")
 	git(t, "-C", clone, "config", "user.name", "T")
+	// Windows runners set core.autocrlf, so stash pop would hand the file
+	// back with CRLF. Turn it off to compare the bytes exactly.
+	git(t, "-C", clone, "config", "core.autocrlf", "false")
 	file := filepath.Join(clone, "notes.txt")
 	if err := os.WriteFile(file, []byte("work in progress\n"), 0o600); err != nil {
 		t.Fatal(err)
