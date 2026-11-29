@@ -108,6 +108,73 @@ nfpms:
     # pacman would see 1.0.0-rc.1 and 1.0.0 as the same version. Epoch 0 is no epoch.
     epoch: "0"
 
+# AUR packages: chitragit-bin installs the release binary, chitragit builds from the
+# tagged source. goreleaser writes both PKGBUILDs (and .SRCINFO) to dist/aur*/ on every
+# release. They are pushed to the AUR only for a stable tag, and only when the AUR_KEY
+# secret (an SSH key registered on aur.archlinux.org) is set.
+aurs:
+  - name: chitragit-bin
+    ids: [default]
+    homepage: https://github.com/TTox-Tech/ChitraGit
+    description: The keeper of your Git archive. Keeps a local archive of your GitHub repositories in sync.
+    maintainers:
+      - TTox.Tech <contact at ttox dot tech>
+    license: MIT
+    private_key: '{{ envOrDefault "AUR_KEY" "" }}'
+    git_url: ssh://aur@aur.archlinux.org/chitragit-bin.git
+    skip_upload: '{{ if and (envOrDefault "AUR_KEY" "") (not .Prerelease) }}false{{ else }}true{{ end }}'
+    provides: [chitragit]
+    conflicts: [chitragit]
+    depends: [git]
+    optdepends:
+      - "git-lfs: archive repositories that use Git LFS"
+    commit_author:
+      name: TTox.Tech
+      email: contact@ttox.tech
+    package: |-
+      install -Dm755 ./chitragit "${pkgdir}/usr/bin/chitragit"
+      ln -s chitragit "${pkgdir}/usr/bin/chit"
+      install -Dm644 ./LICENSE "${pkgdir}/usr/share/licenses/chitragit/LICENSE"
+      install -dm755 "${pkgdir}/usr/share/bash-completion/completions" \
+        "${pkgdir}/usr/share/zsh/site-functions" "${pkgdir}/usr/share/fish/vendor_completions.d"
+      ./chitragit completion bash > "${pkgdir}/usr/share/bash-completion/completions/chitragit"
+      ./chitragit completion zsh > "${pkgdir}/usr/share/zsh/site-functions/_chitragit"
+      ./chitragit completion fish > "${pkgdir}/usr/share/fish/vendor_completions.d/chitragit.fish"
+
+aur_sources:
+  - name: chitragit
+    homepage: https://github.com/TTox-Tech/ChitraGit
+    description: The keeper of your Git archive. Keeps a local archive of your GitHub repositories in sync.
+    maintainers:
+      - TTox.Tech <contact at ttox dot tech>
+    license: MIT
+    private_key: '{{ envOrDefault "AUR_KEY" "" }}'
+    git_url: ssh://aur@aur.archlinux.org/chitragit.git
+    skip_upload: '{{ if and (envOrDefault "AUR_KEY" "") (not .Prerelease) }}false{{ else }}true{{ end }}'
+    arches: [x86_64, aarch64]
+    depends: [git]
+    makedepends: [go]
+    optdepends:
+      - "git-lfs: archive repositories that use Git LFS"
+    conflicts: [chitragit-bin]
+    commit_author:
+      name: TTox.Tech
+      email: contact@ttox.tech
+    build: |-
+      cd "${srcdir}/chitragit_{{ .Version }}"
+      export CGO_ENABLED=0 GOFLAGS="-buildmode=pie -trimpath -mod=readonly -modcacherw"
+      go build -ldflags "-s -w -X github.com/TTox-Tech/chitragit/internal/version.Version={{ .Version }}" -o chitragit ./cmd/chitragit
+    package: |-
+      cd "${srcdir}/chitragit_{{ .Version }}"
+      install -Dm755 ./chitragit "${pkgdir}/usr/bin/chitragit"
+      ln -s chitragit "${pkgdir}/usr/bin/chit"
+      install -Dm644 ./LICENSE "${pkgdir}/usr/share/licenses/chitragit/LICENSE"
+      install -dm755 "${pkgdir}/usr/share/bash-completion/completions" \
+        "${pkgdir}/usr/share/zsh/site-functions" "${pkgdir}/usr/share/fish/vendor_completions.d"
+      ./chitragit completion bash > "${pkgdir}/usr/share/bash-completion/completions/chitragit"
+      ./chitragit completion zsh > "${pkgdir}/usr/share/zsh/site-functions/_chitragit"
+      ./chitragit completion fish > "${pkgdir}/usr/share/fish/vendor_completions.d/chitragit.fish"
+
 checksum:
   name_template: checksums.txt
 
