@@ -104,6 +104,7 @@ jobs:
       - name: Check every archive has an SBOM
         run: |
           for a in dist/*.tar.gz dist/*.zip; do
+            case "$a" in *_source.tar.gz) continue ;; esac
             jq -e '.spdxVersion and (.packages | length > 0)' "$a.sbom.json" > /dev/null || { echo "no SBOM for $a"; exit 1; }
             grep -q " $(basename "$a").sbom.json$" dist/checksums.txt || { echo "$a.sbom.json is not in checksums.txt"; exit 1; }
           done

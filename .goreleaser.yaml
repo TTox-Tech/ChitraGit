@@ -46,6 +46,13 @@ archives:
       - LICENSE
       - README.md
 
+# Source tarball of the tag, for building from source (the chitragit AUR package).
+source:
+  enabled: true
+  name_template: "{{ .ProjectName }}_{{ .Version }}_source"
+  prefix_template: "{{ .ProjectName }}_{{ .Version }}/"
+  format: tar.gz
+
 # Debian/Ubuntu/Raspberry Pi OS (.deb) and Arch Linux (.pkg.tar.zst) packages for
 # x86-64 and ARM64, made from the same Linux binaries as the archives.
 nfpms:
