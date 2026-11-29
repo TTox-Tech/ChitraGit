@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"errors"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -79,7 +80,7 @@ func TestSyncFromTheApp(t *testing.T) {
 	if err := s.StartSync(nil, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.StartSync(nil, ""); err != errSyncRunning && err != nil {
+	if err := s.StartSync(nil, ""); !errors.Is(err, errSyncRunning) && err != nil {
 		t.Fatalf("second StartSync = %v", err)
 	}
 	var d Done
