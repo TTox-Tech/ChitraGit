@@ -1,19 +1,8 @@
 // ChitraGit Desktop page. Every call goes to the Go side (desktop/internal/gui),
 // which uses the same engine as the CLI and TUI. Text from the archive is
 // always set with textContent, never as HTML.
-import { Call } from "/wails/runtime.js";
-
-const call = (method, ...args) => Call.ByName("main.Desktop." + method, ...args);
-
-function el(tag, props = {}, ...children) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === "class") n.className = v;
-    else n.setAttribute(k, v);
-  }
-  for (const c of children) n.append(c);
-  return n;
-}
+import { call, el, tone, ago, size } from "./ui.js";
+import { syncScreen } from "./sync.js";
 
 const views = {
   async repos(info) {
@@ -21,16 +10,13 @@ const views = {
     const [ov, rows] = await Promise.all([call("Overview"), call("Repos")]);
     return reposScreen(info, ov, rows || []);
   },
-  async sync() { return comingSoon("Sync"); },
+  async sync(info) {
+    if (!info.archive) return startScreen(info);
+    return syncScreen(() => { if (current === "sync") show("sync"); });
+  },
   async time() { return comingSoon("Time Machine"); },
   async shield() { return comingSoon("Shield"); },
 };
-
-// Statuses that need nothing from the user. Everything else is a warning,
-// except failed and missing, which are errors.
-const GOOD = new Set(["ok", "ahead", "recovered", "unknown", "local_only", "worktree", "empty"]);
-const BAD = new Set(["failed", "missing"]);
-const tone = (st) => (GOOD.has(st) || !st ? "ok" : BAD.has(st) ? "bad" : "warn");
 
 // Health cards worth a glance, in the TUI's order. Zero counts are hidden.
 const CARDS = [["failing", "Failing"], ["conflicts", "Conflicts"], ["diverged", "Diverged"], ["rewritten", "Rewritten"],
@@ -97,24 +83,6 @@ function lastRunText(run) {
   if (!run) return "never";
   if (run.state === "running") return "running";
   return ago(run.finished_at || run.started_at);
-}
-
-function ago(ts) {
-  if (!ts) return "never";
-  const s = (Date.now() - new Date(ts).getTime()) / 1000;
-  if (!(s >= 0)) return "";
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
-
-function size(bytes) {
-  if (!bytes) return "0 B";
-  const u = ["B", "KB", "MB", "GB", "TB"];
-  let i = 0;
-  while (bytes >= 1024 && i < u.length - 1) { bytes /= 1024; i++; }
-  return `${bytes < 10 && i > 0 ? bytes.toFixed(1) : Math.round(bytes)} ${u[i]}`;
 }
 
 function startScreen(info) {
