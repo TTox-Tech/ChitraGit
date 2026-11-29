@@ -67,7 +67,7 @@ function diffCard(d) {
   if (d.error) return el("div", { class: "card problem" }, el("strong", {}, "Cannot compare: "), d.error);
   const card = el("div", { class: "card" },
     el("strong", {}, `${label(d.from)} → ${label(d.to)}`),
-    el("p", { class: "muted" }, `${d.changes.length} refs changed · ${d.new_commits} new commits · ${d.removed_commits} commits no branch reaches (snapshots keep them)`));
+    el("p", { class: "muted" }, `${plural(d.changes.length, "ref")} changed · ${plural(d.new_commits, "new commit")} · ${plural(d.removed_commits, "commit")} no branch reaches (snapshots keep them)`));
   if (!d.changes.length) {
     card.append(el("p", {}, "No differences."));
     return card;
