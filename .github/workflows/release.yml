@@ -63,12 +63,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHITRAGIT_GITHUB_CLIENT_ID: ${{ vars.CHITRAGIT_GITHUB_CLIENT_ID }}
           KODEKAVACH_RULES_PUBLIC_KEY: ${{ vars.KODEKAVACH_RULES_PUBLIC_KEY }}
+          # SSH key of the AUR account that owns chitragit and chitragit-bin. Without it
+          # the PKGBUILDs are only written to dist/aur/, not pushed.
+          AUR_KEY: ${{ secrets.AUR_KEY }}
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
+            dist/*.deb
+            dist/*.pkg.tar.zst
             dist/*.sbom.json
             dist/checksums.txt
 
@@ -148,6 +153,58 @@ jobs:
         shell: bash
         run: |
           "$RUNNER_TEMP/bin/chit$( [ "$RUNNER_OS" = Windows ] && echo .exe )" --help | grep -q "chit \[command\]"
+
+  # Installs the published .deb and Arch packages the way the install docs say, on x86-64
+  # and on a native ARM64 runner (the same CPU family as a Raspberry Pi 4 or 5), and runs
+  # the smoke test against the installed /usr/bin/chitragit.
+  packages:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: deb amd64, os: ubuntu-latest, pattern: "*_amd64.deb" }
+          - { name: deb arm64, os: ubuntu-24.04-arm, pattern: "*_arm64.deb" }
+          - { name: arch x86_64, os: ubuntu-latest, pattern: "*-x86_64.pkg.tar.zst" }
+    name: package (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PATTERN: ${{ matrix.pattern }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/pkg" \
+            --pattern "$PATTERN" --pattern checksums.txt
+          cd "$RUNNER_TEMP/pkg" && sha256sum --ignore-missing --check --strict checksums.txt
+      - name: Install with apt and run the smoke test
+        if: ${{ endsWith(matrix.pattern, '.deb') }}
+        run: |
+          sudo apt-get install -y "$RUNNER_TEMP"/pkg/*.deb
+          dpkg -s chitragit
+          scripts/smoke-test.sh /usr/bin/chitragit "$GITHUB_REF_NAME"
+          chit --help | grep -q "chit \[command\]"
+          sudo apt-get remove -y chitragit
+          ! command -v chitragit
+      - name: Install with pacman and run the smoke test
+        if: ${{ endsWith(matrix.pattern, '.pkg.tar.zst') }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/pkg:/pkg:ro" -e TAG="$GITHUB_REF_NAME" \
+            archlinux:latest bash -euc '
+              pacman -Syu --noconfirm --needed git >/dev/null
+              pacman -U --noconfirm /pkg/*.pkg.tar.zst
+              pacman -Qi chitragit
+              /src/scripts/smoke-test.sh /usr/bin/chitragit "$TAG"
+              chit --help | grep -q "chit \[command\]"
+              pacman -R --noconfirm chitragit
+              ! command -v chitragit
+            '
 
   # Builds the Winget manifests and attaches them to the release. With the WINGET_TOKEN
   # secret (a classic token with public_repo) it also opens the PR on microsoft/winget-pkgs.
