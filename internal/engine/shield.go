@@ -30,6 +30,7 @@ type ShieldOptions struct {
 	BlockAt    audit.Severity   // findings at or above this block (default high)
 	Quarantine string           // where blocked clones are kept, as bare repos
 	Limits     audit.Limits     // size caps (CG-42.8); zero values are off
+	Policy     ShieldPolicy     // `[shield] allow/deny` (CG-42.9)
 }
 
 // Shield verdicts and the ledger event of a blocked clone.
@@ -55,8 +56,29 @@ type ShieldReport struct {
 	Findings []Finding `json:"findings"`
 }
 
-// StageAPI marks a report of the pre-clone scan (CG-42.16).
-const StageAPI = "api"
+// StageAPI marks a report of the pre-clone scan (CG-42.16), StagePolicy
+// a repo the user's Shield policy denies (CG-42.9).
+const (
+	StageAPI    = "api"
+	StagePolicy = "policy"
+)
+
+// CheckPolicy is the check of a block that comes from the user's policy,
+// not from anything found in the repo.
+const CheckPolicy = "policy"
+
+// deniedReport is the report of a repo the policy denies.
+func deniedReport(r provider.Repo) *ShieldReport {
+	return &ShieldReport{Repo: r.FullName(), URL: r.CloneURL, Verdict: audit.VerdictBlock, Stage: StagePolicy,
+		Findings: []Finding{policyFinding(r.FullName(), "denied by `[shield] deny`")}}
+}
+
+// policyFinding is the one finding of a denied repo.
+func policyFinding(repo, why string) Finding {
+	return Finding{RepoPath: repo, Check: CheckPolicy, Rule: "shield-deny", Title: why,
+		Severity: audit.SevCritical, Confidence: "high", Occurrences: 1,
+		Hint: "remove it from `[shield] deny`, or run `chitragit shield allow` on it, to take it in"}
+}
 
 // BlockedError says Shield blocked a clone. Its category maps to exit code 6.
 type BlockedError struct{ Report *ShieldReport }
@@ -73,6 +95,8 @@ func (e *BlockedError) Error() string {
 func (e *BlockedError) AsCoreError() *core.Error {
 	hint := "nothing was checked out; every object is kept in " + e.Report.Quarantine + " with the report in " + shieldReportFile
 	switch {
+	case e.Report.Stage == StagePolicy:
+		hint = "your Shield policy denies it, so nothing was asked or downloaded; see `chitragit shield status`"
 	case e.Report.Stage == StageAPI:
 		hint = "judged from the provider's file list before cloning, so nothing was downloaded; the block is in the ledger. See `chitragit shield check`"
 	case e.Report.Quarantine == "":
@@ -99,8 +123,11 @@ func overLimit(rep *ShieldReport) bool {
 func (c *cloner) dropOversize(ctx context.Context, r provider.Repo, rep *ShieldReport) error {
 	rep.Verdict = audit.VerdictBlock
 	what := "the download was deleted"
-	if rep.Stage == StageAPI {
+	switch rep.Stage {
+	case StageAPI:
 		what = "judged before cloning, nothing was downloaded"
+	case StagePolicy:
+		what = "denied by your Shield policy, nothing was asked or downloaded"
 	}
 	if c.st != nil {
 		_ = c.st.AddEvent(context.WithoutCancel(ctx), "", EventShieldBlocked, map[string]any{
