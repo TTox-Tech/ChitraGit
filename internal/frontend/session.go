@@ -149,7 +149,7 @@ func RulesDir() (string, error) {
 
 // ShieldOptions loads what KodeKavach Shield needs: the rules pack (no
 // network: a weekly refresh happens in `audit`) and the quarantine folder.
-func ShieldOptions() (*engine.ShieldOptions, error) {
+func ShieldOptions(cfg *config.Config) (*engine.ShieldOptions, error) {
 	dir, err := RulesDir()
 	if err != nil {
 		return nil, err
@@ -158,19 +158,33 @@ func ShieldOptions() (*engine.ShieldOptions, error) {
 	if pack == nil {
 		return nil, warn
 	}
+	q, err := QuarantineDir()
+	if err != nil {
+		return nil, err
+	}
+	return &engine.ShieldOptions{Pack: pack, BlockAt: engine.SevHigh, Quarantine: q,
+		Limits: engine.DefaultLimits(), Policy: ShieldPolicy(cfg)}, nil
+}
+
+// QuarantineDir is where blocked clones are kept, outside the archive.
+func QuarantineDir() (string, error) {
 	data, err := platform.DataDir()
 	if err != nil {
-		return nil, &core.Error{Category: core.CatEnvironment, Message: "cannot find the user data folder", Err: err}
+		return "", &core.Error{Category: core.CatEnvironment, Message: "cannot find the user data folder", Err: err}
 	}
-	return &engine.ShieldOptions{Pack: pack, BlockAt: engine.SevHigh, Quarantine: filepath.Join(data, "quarantine"),
-		Limits: engine.DefaultLimits()}, nil
+	return filepath.Join(data, "quarantine"), nil
+}
+
+// ShieldPolicy is the [shield] allow and deny lists from the config.
+func ShieldPolicy(cfg *config.Config) engine.ShieldPolicy {
+	return engine.ShieldPolicy{Allow: cfg.Shield.Allow, Deny: cfg.Shield.Deny}
 }
 
 // CloneOptions builds clone settings from the config. Every new repo goes
 // through the KodeKavach Shield gate; blocked ones are kept in the user
 // data folder, outside the archive.
 func (s *Session) CloneOptions() (engine.CloneOptions, error) {
-	shield, err := ShieldOptions()
+	shield, err := ShieldOptions(s.Cfg)
 	if err != nil {
 		return engine.CloneOptions{}, err
 	}
@@ -183,7 +197,7 @@ func (s *Session) CloneOptions() (engine.CloneOptions, error) {
 // repos already on disk uses.
 func (s *Session) SyncOptions() (engine.SyncerOptions, *engine.ShieldOptions, error) {
 	opts := engine.SyncOptions(s.Cfg.Sync)
-	shield, err := ShieldOptions()
+	shield, err := ShieldOptions(s.Cfg)
 	if err != nil {
 		return opts, nil, err
 	}

@@ -68,6 +68,13 @@ Lists are comma separated; maps use `k=v,k2=v2`.
 | `scan.exclude` | `node_modules,.venv,vendor,target,.cache` | directory names or globs to skip |
 | `scan.follow_symlinks` | `false` |  |
 
+## [shield]
+
+| Key | Default | |
+|---|---|---|
+| `shield.allow` |   | repos Shield trusts: cloned and synced without its checks, e.g. github.com/my-org/*; deny wins |
+| `shield.deny` |   | repos never cloned (refused before any network call); ones already on disk are fetched but held: no branch moves, no file changes |
+
 ## [sync]
 
 | Key | Default | |

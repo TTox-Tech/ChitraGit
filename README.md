@@ -163,6 +163,37 @@ irm https://raw.githubusercontent.com/TTox-Tech/ChitraGit/main/install.ps1 | iex
 </details>
 
 <details>
+<summary><b>Debian, Ubuntu, Raspberry Pi OS</b></summary>
+
+<br>
+
+A `.deb` for `amd64` and `arm64` (Raspberry Pi 4 and 5 with the 64-bit OS):
+
+```sh
+tag="$(curl -fsSL https://api.github.com/repos/TTox-Tech/ChitraGit/releases/latest | grep -m1 '"tag_name"' | cut -d'"' -f4)"
+arch="$(dpkg --print-architecture)"
+curl -fLO "https://github.com/TTox-Tech/ChitraGit/releases/download/$tag/chitragit_${tag#v}_${arch}.deb"
+sudo apt install "./chitragit_${tag#v}_${arch}.deb"
+```
+
+</details>
+
+<details>
+<summary><b>Arch Linux</b></summary>
+
+<br>
+
+From the AUR, for `x86_64` and `aarch64`:
+
+```sh
+yay -S chitragit-bin    # or chitragit, built from source
+```
+
+Each release also has a `.pkg.tar.zst` for `pacman -U`.
+
+</details>
+
+<details>
 <summary><b>macOS and Linux</b></summary>
 
 <br>
