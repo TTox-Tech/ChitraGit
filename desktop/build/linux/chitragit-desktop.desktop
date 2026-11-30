@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ChitraGit
+GenericName=Git archive keeper
+Comment=Keeps every repo in your archive synced, safe and accounted for
+Exec=chitragit-desktop
+Icon=chitragit-desktop
+Terminal=false
+Categories=Development;RevisionControl;
+Keywords=git;backup;archive;sync;
+StartupWMClass=chitragit-desktop
