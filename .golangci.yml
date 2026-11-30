@@ -11,7 +11,8 @@ linters:
     depguard:
       rules:
         # The CLI and TUI reach the archive, git, the database and the
-        # providers only through internal/engine (#64).
+        # providers only through internal/engine (#64), and open the
+        # archive through internal/frontend, which the desktop app shares.
         ui-boundary:
           files:
             - "**/internal/ui/**"
@@ -19,6 +20,7 @@ linters:
           allow:
             - $gostd
             - github.com/TTox-Tech/chitragit/internal/engine
+            - github.com/TTox-Tech/chitragit/internal/frontend
             - github.com/TTox-Tech/chitragit/internal/config
             - github.com/TTox-Tech/chitragit/internal/core
             - github.com/TTox-Tech/chitragit/internal/i18n
