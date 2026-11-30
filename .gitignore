@@ -9,3 +9,4 @@ coverage.*
 .vscode/
 /website/docs/assets/
 /website/site/
+/completions/

@@ -87,3 +87,91 @@ func (s *Store) SetShieldVerdict(ctx context.Context, v ShieldVerdict, event str
 	}
 	return nil
 }
+
+// ShieldOverride is the user's own Shield decision for one repo (CG-42.9).
+type ShieldOverride struct {
+	RepoID   string `json:"repo_id"`
+	Decision string `json:"decision"` // allow | deny
+	Reason   string `json:"reason,omitempty"`
+	At       string `json:"at"`
+}
+
+// ShieldOverrides returns every repo's override by repo id.
+func (s *Store) ShieldOverrides(ctx context.Context) (map[string]ShieldOverride, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT repo_id, decision, reason, at FROM shield_overrides`)
+	if err != nil {
+		return nil, dbError("cannot read Shield overrides", err)
+	}
+	defer rows.Close()
+	out := map[string]ShieldOverride{}
+	for rows.Next() {
+		var o ShieldOverride
+		if err := rows.Scan(&o.RepoID, &o.Decision, &o.Reason, &o.At); err != nil {
+			return nil, dbError("cannot read Shield overrides", err)
+		}
+		out[o.RepoID] = o
+	}
+	if err := rows.Err(); err != nil {
+		return nil, dbError("cannot read Shield overrides", err)
+	}
+	return out, nil
+}
+
+// SetShieldOverride saves a repo's override, or removes it when Decision
+// is "", and adds event to the ledger in the same transaction.
+func (s *Store) SetShieldOverride(ctx context.Context, o ShieldOverride, event string, payload any) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return dbError("cannot save a Shield override", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if o.At == "" {
+		o.At = Now()
+	}
+	if o.Decision == "" {
+		_, err = tx.ExecContext(ctx, `DELETE FROM shield_overrides WHERE repo_id = ?`, o.RepoID)
+	} else {
+		_, err = tx.ExecContext(ctx, `INSERT INTO shield_overrides(repo_id, decision, reason, at) VALUES (?, ?, ?, ?)
+			ON CONFLICT(repo_id) DO UPDATE SET decision = excluded.decision, reason = excluded.reason, at = excluded.at`,
+			o.RepoID, o.Decision, o.Reason, o.At)
+	}
+	if err != nil {
+		return dbError("cannot save a Shield override", err)
+	}
+	if err := addEvent(ctx, tx, o.RepoID, event, payload); err != nil {
+		return err
+	}
+	if err := s.commit(ctx, tx); err != nil {
+		return dbError("cannot save a Shield override", err)
+	}
+	return nil
+}
+
+// ReleaseShield lifts a repo's block at commit: its verdict becomes
+// "released", so the baseline scan leaves that HEAD alone and syncs move
+// its branches again. A blocked status is cleared until the next sync. The
+// event goes to the ledger in the same transaction.
+func (s *Store) ReleaseShield(ctx context.Context, repoID, commit, event string, payload any) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return dbError("cannot release a repo", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO shield_verdicts(repo_id, commit_sha, verdict, findings, reason, report, at)
+		VALUES (?, ?, 'released', 0, '', '[]', ?)
+		ON CONFLICT(repo_id) DO UPDATE SET commit_sha = excluded.commit_sha, verdict = 'released', at = excluded.at`,
+		repoID, commit, Now()); err != nil {
+		return dbError("cannot release a repo", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE repos SET status = 'unknown', status_reason = NULL
+		WHERE id = ? AND status = 'blocked'`, repoID); err != nil {
+		return dbError("cannot release a repo", err)
+	}
+	if err := addEvent(ctx, tx, repoID, event, payload); err != nil {
+		return err
+	}
+	if err := s.commit(ctx, tx); err != nil {
+		return dbError("cannot release a repo", err)
+	}
+	return nil
+}

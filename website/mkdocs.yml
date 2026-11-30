@@ -71,6 +71,7 @@ nav:
       - Verify the archive: guide/verify.md
       - Scheduled sync: guide/scheduling.md
       - 'KodeKavach: security audit': guide/kodekavach.md
+      - 'KodeKavach Shield: safe clones': guide/shield.md
       - Troubleshooting: guide/troubleshooting.md
   - Reference:
       - Commands: reference/commands.md
