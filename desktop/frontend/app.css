@@ -206,3 +206,8 @@ tr.clickable:focus-visible { outline: 2px solid var(--neel); outline-offset: -2p
 }
 .card.row { margin-bottom: 16px; }
 .card + table, .card + .card.row { margin-top: 16px; }
+dialog.wide { max-width: 680px; width: 90%; }
+dialog .check { display: block; margin: 14px 0 4px; color: var(--muted); cursor: pointer; }
+dialog .check input { accent-color: var(--neel); }
+.ok-card { border-color: var(--sage); margin-bottom: 16px; }
+.nowrap { white-space: nowrap; }
