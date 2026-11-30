@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+  <title>ChitraGit</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="app">
+    <nav aria-label="Sections">
+      <div class="wordmark"><img src="logo.svg" alt=""><span>Chitra<span class="git">Git</span></span></div>
+      <button data-view="repos" aria-current="page">Repos</button>
+      <button data-view="sync">Sync</button>
+      <button data-view="time">Time Machine</button>
+      <button data-view="shield">Shield</button>
+      <div class="spacer"></div>
+      <div class="version" id="version"></div>
+    </nav>
+    <main id="view" aria-live="polite"></main>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
