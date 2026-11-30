@@ -37,7 +37,7 @@ func (e *shieldBlock) Error() string {
 // new commits stay in the remote-tracking refs and are pinned with the
 // rest of the sync's snapshot, so nothing is lost.
 func (s *repoSync) shield(ctx context.Context, branches map[string]branch) error {
-	if s.opts.Shield == nil {
+	if s.opts.Shield == nil || s.trusted {
 		return nil
 	}
 	seen := map[string]bool{}

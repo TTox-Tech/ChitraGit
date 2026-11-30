@@ -284,7 +284,7 @@ func tokenPage(kind, host string) string {
 // through the KodeKavach Shield gate; blocked ones are kept in the user
 // data folder, outside the archive.
 func (s *session) cloneOptions() (engine.CloneOptions, error) {
-	shield, err := shieldOptions()
+	shield, err := shieldOptions(s.cfg)
 	if err != nil {
 		return engine.CloneOptions{}, err
 	}
@@ -294,7 +294,7 @@ func (s *session) cloneOptions() (engine.CloneOptions, error) {
 
 // shieldOptions loads what KodeKavach Shield needs: the rules pack (no
 // network: a weekly refresh happens in `audit`) and the quarantine folder.
-func shieldOptions() (*engine.ShieldOptions, error) {
+func shieldOptions(cfg *config.Config) (*engine.ShieldOptions, error) {
 	dir, err := rulesDir()
 	if err != nil {
 		return nil, err
@@ -303,12 +303,25 @@ func shieldOptions() (*engine.ShieldOptions, error) {
 	if pack == nil {
 		return nil, warn
 	}
+	q, err := quarantineDir()
+	if err != nil {
+		return nil, err
+	}
+	return &engine.ShieldOptions{Pack: pack, BlockAt: engine.SevHigh, Quarantine: q,
+		Limits: engine.DefaultLimits(), Policy: shieldPolicy(cfg)}, nil
+}
+
+// quarantineDir is where blocked clones are kept, outside the archive.
+func quarantineDir() (string, error) {
 	data, err := platform.DataDir()
 	if err != nil {
-		return nil, &core.Error{Category: core.CatEnvironment, Message: "cannot find the user data folder", Err: err}
+		return "", &core.Error{Category: core.CatEnvironment, Message: "cannot find the user data folder", Err: err}
 	}
-	return &engine.ShieldOptions{Pack: pack, BlockAt: engine.SevHigh, Quarantine: filepath.Join(data, "quarantine"),
-		Limits: engine.DefaultLimits()}, nil
+	return filepath.Join(data, "quarantine"), nil
+}
+
+func shieldPolicy(cfg *config.Config) engine.ShieldPolicy {
+	return engine.ShieldPolicy{Allow: cfg.Shield.Allow, Deny: cfg.Shield.Deny}
 }
 
 // syncOptions is engine.SyncOptions with the KodeKavach Shield sync gate on.
@@ -316,7 +329,7 @@ func shieldOptions() (*engine.ShieldOptions, error) {
 // also what the baseline scan of repos already on disk uses.
 func (s *session) syncOptions() (engine.SyncerOptions, *engine.ShieldOptions, error) {
 	opts := engine.SyncOptions(s.cfg.Sync)
-	shield, err := shieldOptions()
+	shield, err := shieldOptions(s.cfg)
 	if err != nil {
 		return opts, nil, err
 	}

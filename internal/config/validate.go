@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -39,6 +40,16 @@ func (c *Config) Validate() error {
 
 	if c.Scan.MaxDepth < 0 {
 		add("scan.max_depth = %d, must be 0 (unlimited) or more", c.Scan.MaxDepth)
+	}
+
+	for key, list := range map[string][]string{"shield.allow": c.Shield.Allow, "shield.deny": c.Shield.Deny} {
+		for _, p := range list {
+			if p == "" || !strings.Contains(p, "/") {
+				add("%s pattern %q must be host/owner/repo or owner/repo", key, p)
+			} else if _, err := path.Match(p, ""); err != nil {
+				add("%s pattern %q is not a valid glob", key, p)
+			}
+		}
 	}
 
 	if c.Guardian.RescueConfirmations < 1 {
