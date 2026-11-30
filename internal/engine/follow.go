@@ -248,6 +248,12 @@ func (c *cloner) have(r provider.Repo) (id string, ok bool) {
 // Clone clones one repo given as a URL or provider:owner/name into the
 // archive, and returns its archive path.
 func Clone(ctx context.Context, target string, opts CloneOptions, reg *provider.Registry, git *gitx.Runner, st *store.Store) (string, error) {
+	if opts.Shield != nil {
+		if r, ok := targetName(target); ok && opts.Shield.Policy.Decide(r.Host, r.Owner, r.Name) == PolicyDeny {
+			c := &cloner{opts: opts, st: st}
+			return "", c.dropOversize(ctx, r, deniedReport(r))
+		}
+	}
 	r, err := resolveTarget(ctx, target, reg)
 	if err != nil {
 		return "", err
@@ -261,6 +267,18 @@ func Clone(ctx context.Context, target string, opts CloneOptions, reg *provider.
 		return "", &core.Error{Category: core.CatConfig, Message: r.FullName() + " is already in the archive"}
 	}
 	return c.clone(ctx, r)
+}
+
+// targetName reads the host, owner and name of a clone target without
+// asking any API, so a denied repo is refused before a network call.
+func targetName(target string) (provider.Repo, bool) {
+	if prefix, rest, ok := strings.Cut(target, ":"); ok && !strings.Contains(target, "://") && !strings.Contains(prefix, "@") {
+		if src, err := provider.ParseSource(prefix + ":" + path.Dir(rest)); err == nil && path.Dir(rest) != "." {
+			return provider.Repo{Host: src.Host, Owner: src.Owner, Name: path.Base(rest)}, true
+		}
+	}
+	p := provider.Parse(target)
+	return provider.Repo{Host: p.Host, Owner: p.Owner, Name: p.Name, CloneURL: target}, p.Host != "" && p.Name != ""
 }
 
 // resolveTarget turns "github:owner/name" or a URL into a repo to clone.
@@ -317,6 +335,14 @@ func (c *cloner) clone(ctx context.Context, r provider.Repo) (string, error) {
 		defer cancel()
 	}
 	gated := c.opts.Shield != nil
+	if gated {
+		switch c.opts.Shield.Policy.Decide(r.Host, r.Owner, r.Name) {
+		case PolicyDeny:
+			return "", c.dropOversize(ctx, r, deniedReport(r))
+		case PolicyAllow:
+			gated = false // trusted: cloned and checked out like before Shield
+		}
+	}
 	// The pre-clone scan blocks before a byte is downloaded. Anything it
 	// cannot judge, or passes, goes on to the clone gate below. A mirror
 	// writes no files, so the gate only warns about it, and needs no L0.
