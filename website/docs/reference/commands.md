@@ -919,6 +919,25 @@ KodeKavach Shield: judge repos before their files reach your disk.
 chitragit shield
 ```
 
+## shield allow
+
+Trust a repo: sync it without Shield's checks, even when it is held.
+
+Shield stops judging this repo's updates, and a repo it held syncs again. The
+decision is saved in the archive and wins over `[shield] allow/deny` in config.
+For repos you have not cloned yet, use `[shield] allow` instead.
+
+Every decision is written to the ledger.
+
+```
+chitragit shield allow <repo> [flags]
+```
+
+| Flag | |
+|---|---|
+| `--reason string` | why, kept with the decision and in the ledger |
+| `--undo` | take the decision back; the repo follows `[shield]` in config again |
+
 ## shield check
 
 Judge a repo from its provider's API, without cloning it.
@@ -933,6 +952,53 @@ judged from its own objects instead. `clone` and `follow` run this check first.
 
 ```
 chitragit shield check <url | provider:owner/repo>
+```
+
+## shield deny
+
+Hold a repo: fetch it, but never move its branches or change its files.
+
+Its updates are still downloaded, so nothing is lost, but no branch moves and no
+file changes until you take the decision back with --undo. The decision is saved
+in the archive and wins over `[shield]` in config. To stop repos being cloned at
+all, use `[shield] deny`.
+
+Every decision is written to the ledger.
+
+```
+chitragit shield deny <repo> [flags]
+```
+
+| Flag | |
+|---|---|
+| `--reason string` | why, kept with the decision and in the ledger |
+| `--undo` | take the decision back; the repo follows `[shield]` in config again |
+
+## shield release
+
+Let a blocked clone in: move it from the quarantine into the archive and check it out.
+
+Shows the report of a clone Shield blocked, then, once you agree, moves it with
+every object into the archive at its layout path and writes its files. What was
+found is not held against it; later updates are still judged (use `shield allow`
+to trust the repo). The release is written to the ledger.
+
+`chitragit shield status` lists what is in the quarantine.
+
+```
+chitragit shield release <owner/repo | host/owner/repo | folder> [flags]
+```
+
+| Flag | |
+|---|---|
+| `-y, --yes` | release without asking |
+
+## shield status
+
+Show Shield's policy, your allow/deny decisions, held repos and the quarantine.
+
+```
+chitragit shield status
 ```
 
 ## show

@@ -62,16 +62,17 @@ var inProgress = map[string]string{
 
 // repoSync holds one repo's pipeline state.
 type repoSync struct {
-	git    *gitx.Runner
-	dir    string
-	opts   *Options
-	res    *Result
-	gitDir string
-	pinned map[string]bool                                 // objects already under refs/chitragit/snap/
-	stop   context.Context                                 // cancelled on Ctrl+C: no more retries
-	fetch  func(ctx context.Context, args ...string) error // fetch with retries
-	phase  func(name string)                               // reports progress; may be nil
-	hold   string                                          // Job.Hold
+	git     *gitx.Runner
+	dir     string
+	opts    *Options
+	res     *Result
+	gitDir  string
+	pinned  map[string]bool                                 // objects already under refs/chitragit/snap/
+	stop    context.Context                                 // cancelled on Ctrl+C: no more retries
+	fetch   func(ctx context.Context, args ...string) error // fetch with retries
+	phase   func(name string)                               // reports progress; may be nil
+	hold    string                                          // Job.Hold
+	trusted bool                                            // Job.Trusted
 	// limited is called each time the host rate limits a request; may be nil.
 	limited func()
 }
