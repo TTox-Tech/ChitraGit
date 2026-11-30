@@ -50,14 +50,14 @@ func (a *app) tagCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			var repos []core.Repo
 			if len(args) > 1 || only != "" {
-				if repos, err = pickRepos(ctx, s.st, args[1:], only); err != nil {
+				if repos, err = pickRepos(ctx, s.St, args[1:], only); err != nil {
 					return err
 				}
 			} else {
-				all, err := s.st.Repos(ctx)
+				all, err := s.St.Repos(ctx)
 				if err != nil {
 					return err
 				}
@@ -67,7 +67,7 @@ func (a *app) tagCmd() *cobra.Command {
 					}
 				}
 			}
-			named, err := engine.NameSnapshots(ctx, s.arc.Root, args[0], repos, s.git, s.st)
+			named, err := engine.NameSnapshots(ctx, s.Arc.Root, args[0], repos, s.Git, s.St)
 			if err != nil {
 				return err
 			}
@@ -106,8 +106,8 @@ func (a *app) listTags(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	defer s.close()
-	names, err := s.st.SnapshotNames(ctx)
+	defer s.Close()
+	names, err := s.St.SnapshotNames(ctx)
 	if err != nil {
 		return err
 	}
@@ -134,8 +134,8 @@ func (a *app) untag(cmd *cobra.Command, name string) error {
 	if err != nil {
 		return err
 	}
-	defer s.close()
-	n, err := s.st.UnnameSnapshots(ctx, name)
+	defer s.Close()
+	n, err := s.St.UnnameSnapshots(ctx, name)
 	if err != nil {
 		return err
 	}

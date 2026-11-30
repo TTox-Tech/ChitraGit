@@ -14,20 +14,12 @@ import (
 	"github.com/TTox-Tech/chitragit/internal/config"
 	"github.com/TTox-Tech/chitragit/internal/core"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/i18n"
-	"github.com/TTox-Tech/chitragit/internal/platform"
 )
 
 // rulesUpdateEvery is how often audit.rules_update = "weekly" looks.
 const rulesUpdateEvery = 7 * 24 * time.Hour
-
-func rulesDir() (string, error) {
-	d, err := platform.CacheDir()
-	if err != nil {
-		return "", &core.Error{Category: core.CatEnvironment, Message: "cannot find the user cache folder", Err: err}
-	}
-	return engine.RulesDir(d), nil
-}
 
 // auditSetup loads the rules pack (refreshing it first when a weekly
 // check is due) and finds the external tools the config asks for.
@@ -36,7 +28,7 @@ func (a *app) auditSetup(ctx context.Context, ac config.AuditConfig, checks []st
 	if !wants(engine.CheckActions) && !wants(engine.CheckAgents) {
 		return nil, nil, nil, nil
 	}
-	dir, err := rulesDir()
+	dir, err := frontend.RulesDir()
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -87,7 +79,7 @@ func (a *app) auditRulesCmd() *cobra.Command {
 			"only if its Ed25519 signature checks out and it is newer than the built-in one.",
 		Args: argsN(0, 0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := rulesDir()
+			dir, err := frontend.RulesDir()
 			if err != nil {
 				return err
 			}
@@ -141,7 +133,7 @@ func (a *app) auditRulesUpdateCmd() *cobra.Command {
 		Example: "  chitragit audit rules update\n  chitragit audit rules update --from ./usb/kodekavach",
 		Args:    argsN(0, 0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := rulesDir()
+			dir, err := frontend.RulesDir()
 			if err != nil {
 				return err
 			}

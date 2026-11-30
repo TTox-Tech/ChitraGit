@@ -34,14 +34,14 @@ func (a *app) undoCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			if s.git == nil { // a dry run reads git without taking the archive lock
-				if s.git, _, err = engine.Git(ctx, 0); err != nil {
+			defer s.Close()
+			if s.Git == nil { // a dry run reads git without taking the archive lock
+				if s.Git, _, err = engine.Git(ctx, 0); err != nil {
 					return err
 				}
 			}
 			if run == 0 {
-				last, err := s.st.LastRun(ctx)
+				last, err := s.St.LastRun(ctx)
 				if err != nil {
 					return err
 				}
@@ -50,7 +50,7 @@ func (a *app) undoCmd() *cobra.Command {
 				}
 				run = last.ID
 			}
-			plan, err := engine.PlanUndo(ctx, s.arc.Root, run, s.git, s.st)
+			plan, err := engine.PlanUndo(ctx, s.Arc.Root, run, s.Git, s.St)
 			if err != nil {
 				return err
 			}
@@ -77,7 +77,7 @@ func (a *app) undoCmd() *cobra.Command {
 					return &usageError{fmt.Errorf("not undone")}
 				}
 			}
-			failed := engine.Undo(ctx, s.arc.Root, plan, stash, s.git, s.st)
+			failed := engine.Undo(ctx, s.Arc.Root, plan, stash, s.Git, s.St)
 			if a.jsonOut {
 				err = a.printJSON(map[string]any{"schema": jsonSchema, "undo": plan, "undone": true})
 			} else {

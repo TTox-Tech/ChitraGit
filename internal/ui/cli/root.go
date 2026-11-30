@@ -20,6 +20,7 @@ import (
 	"github.com/TTox-Tech/chitragit/internal/config"
 	"github.com/TTox-Tech/chitragit/internal/core"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/i18n"
 	"github.com/TTox-Tech/chitragit/internal/platform"
 	"github.com/TTox-Tech/chitragit/internal/ui/theme"
@@ -171,29 +172,14 @@ func (a *app) setupOutput() {
 
 // findArchive resolves --archive or searches upward from the working dir.
 func (a *app) findArchive() (*engine.Archive, error) {
-	if a.archivePath != "" {
-		return engine.OpenArchive(a.archivePath)
-	}
-	wd, err := os.Getwd()
-	if err != nil {
-		return nil, err
-	}
-	return engine.FindArchive(wd)
+	return frontend.FindArchive(a.archivePath)
 }
 
 // loadConfig merges user and (if found) archive configuration.
 // The archive may be nil.
 func (a *app) loadConfig(arc *engine.Archive) (*config.Config, []config.Warning, error) {
-	src := config.Sources{}
-	if f, err := platform.UserConfigFile(); err == nil {
-		src.UserFile = f
-	}
-	if arc != nil {
-		src.ArchiveFile = arc.ConfigFile()
-	}
-	cfg, warnings, err := config.Load(src)
+	cfg, warnings, err := frontend.LoadConfig(arc)
 	if err == nil {
-		i18n.SetLanguage(cfg.UI.Language)
 		if cfg.UI.Accessible && !a.accessible {
 			a.accessible = true
 			a.setupOutput()

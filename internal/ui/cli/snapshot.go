@@ -42,16 +42,16 @@ func (a *app) snapshotLsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			id := ""
 			if repo != "" {
-				r, err := s.st.FindRepo(ctx, repo)
+				r, err := s.St.FindRepo(ctx, repo)
 				if err != nil {
 					return err
 				}
 				id = r.ID
 			}
-			list, err := s.st.Snapshots(ctx, id, limit)
+			list, err := s.St.Snapshots(ctx, id, limit)
 			if err != nil {
 				return err
 			}
@@ -93,14 +93,14 @@ func (a *app) snapshotShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			return a.printSnapshot(ctx, s, id)
 		},
 	}
 }
 
 func (a *app) printSnapshot(ctx context.Context, s *session, id int64) error {
-	sn, err := s.st.Snapshot(ctx, id)
+	sn, err := s.St.Snapshot(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -127,12 +127,12 @@ func (a *app) snapshotTakeCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			repos, err := pickRepos(ctx, s.st, args, only)
+			defer s.Close()
+			repos, err := pickRepos(ctx, s.St, args, only)
 			if err != nil {
 				return err
 			}
-			taken := engine.TakeSnapshots(ctx, s.arc.Root, repos, s.git, s.st)
+			taken := engine.TakeSnapshots(ctx, s.Arc.Root, repos, s.Git, s.St)
 			failed := 0
 			for _, t := range taken {
 				if t.Error != "" {

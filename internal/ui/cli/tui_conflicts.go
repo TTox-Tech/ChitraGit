@@ -18,7 +18,7 @@ import (
 // this process, so nothing is held between key presses.
 
 func (b *localBackend) Conflicts(ctx context.Context) ([]engine.Conflict, error) {
-	return engine.Conflicts(ctx, b.sess().st)
+	return engine.Conflicts(ctx, b.sess().St)
 }
 
 type repoOp func(git *engine.GitRunner, repo core.Repo, dir string) error
@@ -33,7 +33,7 @@ func (b *localBackend) inRepo(ctx context.Context, repoID string, fn repoOp) err
 		return err
 	}
 	defer func() { _ = l.Release() }()
-	repo, dir, err := engine.FindRepo(ctx, b.sess().arc.Root, repoID, b.sess().st)
+	repo, dir, err := engine.FindRepo(ctx, b.sess().Arc.Root, repoID, b.sess().St)
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func (b *localBackend) ConflictOpen(ctx context.Context, repoID string, start bo
 		var s *engine.ResolveSession
 		var err error
 		if start {
-			s, err = engine.StartResolve(ctx, repo, dir, git, b.sess().st)
+			s, err = engine.StartResolve(ctx, repo, dir, git, b.sess().St)
 		} else {
 			s, err = engine.OpenResolve(ctx, dir, git)
 		}
@@ -116,20 +116,20 @@ func (b *localBackend) ConflictFinish(ctx context.Context, repoID string) error 
 		if err != nil {
 			return err
 		}
-		return engine.FinishResolve(ctx, repo, s, b.sess().st)
+		return engine.FinishResolve(ctx, repo, s, b.sess().St)
 	})
 }
 
 func (b *localBackend) ConflictAbort(ctx context.Context, repoID string) error {
 	return b.inRepo(ctx, repoID, func(git *engine.GitRunner, repo core.Repo, dir string) error {
-		_, err := engine.AbortResolve(ctx, repo, dir, git, b.sess().st)
+		_, err := engine.AbortResolve(ctx, repo, dir, git, b.sess().St)
 		return err
 	})
 }
 
 func (b *localBackend) ConflictDismiss(ctx context.Context, repoID string) error {
 	return b.inRepo(ctx, repoID, func(git *engine.GitRunner, repo core.Repo, dir string) error {
-		return engine.DismissConflict(ctx, repo, dir, git, b.sess().st)
+		return engine.DismissConflict(ctx, repo, dir, git, b.sess().St)
 	})
 }
 

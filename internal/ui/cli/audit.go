@@ -64,8 +64,8 @@ func (a *app) auditCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			ac := s.cfg.Audit
+			defer s.Close()
+			ac := s.Cfg.Audit
 			if cmd.Flags().Changed("history") {
 				ac.History = history
 			}
@@ -116,7 +116,7 @@ func (a *app) auditCmd() *cobra.Command {
 			}
 			var paths []string
 			for _, q := range args {
-				r, err := s.st.FindRepo(ctx, q)
+				r, err := s.St.FindRepo(ctx, q)
 				if err != nil {
 					return err
 				}
@@ -130,7 +130,7 @@ func (a *app) auditCmd() *cobra.Command {
 
 			showProgress := !a.jsonOut && !a.headless && !a.accessible && term.IsTerminal(int(os.Stderr.Fd()))
 			req := engine.AuditRequest{
-				Root: s.arc.Root, Repos: paths, Only: only, Checks: ac.Checks, History: ac.History,
+				Root: s.Arc.Root, Repos: paths, Only: only, Checks: ac.Checks, History: ac.History,
 				Workers: ac.Workers, MaxFileSize: int64(ac.MaxFileKB) * 1024, VulnDB: vdb,
 				Rules: pack, Zizmor: zizmor, SkillSpector: skillspector,
 			}
@@ -139,7 +139,7 @@ func (a *app) auditCmd() *cobra.Command {
 					fmt.Fprintf(a.errOut, "\r\033[K%s", a.styles.Muted.Render(i18n.T("audit.progress", "done", done, "total", total, "repo", repo)))
 				}
 			}
-			rep, err := engine.Audit(ctx, req, s.git, s.st)
+			rep, err := engine.Audit(ctx, req, s.Git, s.St)
 			if showProgress {
 				fmt.Fprint(a.errOut, "\r\033[K")
 			}
@@ -200,7 +200,7 @@ func (a *app) auditFindingsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			flt := engine.FindingFilter{Check: check, IncludeIgnored: ignored, IncludeFixed: fixed}
 			if sev != "" {
 				v, ok := engine.ParseSeverity(sev)
@@ -211,19 +211,19 @@ func (a *app) auditFindingsCmd() *cobra.Command {
 			}
 			var repos []core.Repo
 			if len(args) > 0 || only != "" {
-				if repos, err = pickRepos(ctx, s.st, args, only); err != nil {
+				if repos, err = pickRepos(ctx, s.St, args, only); err != nil {
 					return err
 				}
 			}
 			var fs []engine.Finding
 			if len(repos) == 0 {
-				if fs, err = s.st.Findings(ctx, flt); err != nil {
+				if fs, err = s.St.Findings(ctx, flt); err != nil {
 					return err
 				}
 			}
 			for _, r := range repos {
 				flt.RepoID = r.ID
-				got, err := s.st.Findings(ctx, flt)
+				got, err := s.St.Findings(ctx, flt)
 				if err != nil {
 					return err
 				}
@@ -294,15 +294,15 @@ func (a *app) setIgnored(cmd *cobra.Command, idArg, reason string) error {
 	if err != nil {
 		return err
 	}
-	defer s.close()
-	id, err := s.st.ResolveFinding(ctx, idArg)
+	defer s.Close()
+	id, err := s.St.ResolveFinding(ctx, idArg)
 	if err != nil {
 		return err
 	}
 	if reason == "" {
-		err = s.st.UnignoreFinding(ctx, id)
+		err = s.St.UnignoreFinding(ctx, id)
 	} else {
-		err = s.st.IgnoreFinding(ctx, id, reason)
+		err = s.St.IgnoreFinding(ctx, id, reason)
 	}
 	if err != nil {
 		return err

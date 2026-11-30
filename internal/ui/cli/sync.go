@@ -15,6 +15,7 @@ import (
 	"github.com/TTox-Tech/chitragit/internal/config"
 	"github.com/TTox-Tech/chitragit/internal/core"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/i18n"
 	"github.com/TTox-Tech/chitragit/internal/version"
 )
@@ -22,22 +23,8 @@ import (
 // jsonSchema versions every JSON document the CLI prints (PRD F17).
 const jsonSchema = "chitragit/v1"
 
-// session is what scan, sync, status and ls need: the archive, its
-// settings and database, and (for commands that write) git and the lock.
-type session struct {
-	arc  *engine.Archive
-	cfg  *config.Config
-	st   *engine.Store
-	git  *engine.GitRunner
-	lock *engine.ArchiveLock
-}
-
-func (s *session) close() {
-	if s.st != nil {
-		s.st.Close()
-	}
-	_ = s.lock.Release()
-}
+// session is what scan, sync, status and ls need; see frontend.Session.
+type session = frontend.Session
 
 // open prepares a session. With write set it also finds git and takes the
 // archive lock, so two runs never change the same archive at once.
@@ -51,34 +38,7 @@ func (a *app) open(ctx context.Context, command string, write bool) (*session, e
 		return nil, err
 	}
 	a.printWarnings(warnings)
-	s := &session{arc: arc, cfg: cfg}
-	if write {
-		var v engine.GitVersion
-		if s.git, v, err = engine.Git(ctx, 0); err != nil {
-			return nil, err
-		}
-		if ids := v.KnownCVEs(); len(ids) > 0 && cfg.Sync.Submodules {
-			// Both flaws need submodules, so stop fetching them until git is updated.
-			cfg.Sync.Submodules = false
-			a.warn(i18n.T("sync.git_cves", "version", v, "ids", strings.Join(ids, ", ")))
-		}
-		if cfg.Sync.LFS == "always" {
-			s.git.DownloadLFS()
-		}
-		if s.lock, err = arc.Acquire(command); err != nil {
-			return nil, err
-		}
-	}
-	if s.st, err = engine.OpenStore(ctx, arc.DBFile()); err != nil {
-		s.close()
-		return nil, err
-	}
-	return s, nil
-}
-
-func (s *session) scanOptions() engine.ScanOptions {
-	return engine.ScanOptions{MaxDepth: s.cfg.Scan.MaxDepth, Exclude: s.cfg.Scan.Exclude, FollowSymlinks: s.cfg.Scan.FollowSymlinks,
-		CacheFile: s.arc.ScanCacheFile()}
+	return frontend.Open(ctx, arc, cfg, command, write, a.warn)
 }
 
 func (a *app) scanCmd() *cobra.Command {
@@ -98,10 +58,10 @@ func (a *app) scanCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			opts := s.scanOptions()
+			defer s.Close()
+			opts := s.ScanOptions()
 			opts.Full = full
-			rep, err := engine.Scan(cmd.Context(), s.arc.Root, opts, s.git, s.st)
+			rep, err := engine.Scan(cmd.Context(), s.Arc.Root, opts, s.Git, s.St)
 			if err != nil {
 				return err
 			}
@@ -177,9 +137,9 @@ func (a *app) syncCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			if a.headless {
-				done, err := a.startRunLog(s.arc.LogsDir())
+				done, err := a.startRunLog(s.Arc.LogsDir())
 				if err != nil {
 					return err
 				}
@@ -187,31 +147,31 @@ func (a *app) syncCmd() *cobra.Command {
 			}
 			switch {
 			case cmd.Flags().Changed("mode"):
-				s.cfg.Sync.Mode = mode
+				s.Cfg.Sync.Mode = mode
 			case cmd.CalledAs() == "fetch":
-				s.cfg.Sync.Mode, mode = "fetch", "fetch"
+				s.Cfg.Sync.Mode, mode = "fetch", "fetch"
 			}
 			if dryRun {
-				s.cfg.Sync.Mode, mode = "dry-run", "dry-run"
+				s.Cfg.Sync.Mode, mode = "dry-run", "dry-run"
 			}
 			if cmd.Flags().Changed("workers") {
-				s.cfg.Sync.Workers = workers
+				s.Cfg.Sync.Workers = workers
 			}
-			if err := s.cfg.Validate(); err != nil {
+			if err := s.Cfg.Validate(); err != nil {
 				return err
 			}
 
-			if !noFollow && mode != "dry-run" && s.cfg.Sync.Mode != "dry-run" {
-				srcs, err := s.st.Sources(ctx)
+			if !noFollow && mode != "dry-run" && s.Cfg.Sync.Mode != "dry-run" {
+				srcs, err := s.St.Sources(ctx)
 				if err != nil {
 					return err
 				}
 				if len(srcs) > 0 {
-					opts, err := s.cloneOptions()
+					opts, err := s.CloneOptions()
 					if err != nil {
 						return err
 					}
-					frep, err := engine.Follow(ctx, opts, registry(ctx, s.cfg), s.git, s.st)
+					frep, err := engine.Follow(ctx, opts, frontend.Registry(ctx, s.Cfg), s.Git, s.St)
 					if err != nil && frep == nil {
 						return err
 					}
@@ -228,7 +188,7 @@ func (a *app) syncCmd() *cobra.Command {
 			}
 
 			if !noScan {
-				rep, err := engine.Scan(ctx, s.arc.Root, s.scanOptions(), s.git, s.st)
+				rep, err := engine.Scan(ctx, s.Arc.Root, s.ScanOptions(), s.Git, s.St)
 				if err != nil {
 					return err
 				}
@@ -237,13 +197,13 @@ func (a *app) syncCmd() *cobra.Command {
 				}
 			}
 
-			opts, shield, err := s.syncOptions()
+			opts, shield, err := s.SyncOptions()
 			if err != nil {
 				return err
 			}
-			req := engine.SyncRequest{Root: s.arc.Root, Only: only, Options: opts,
-				OnInterrupted: s.cfg.Sync.OnInterrupted, Baseline: shield}
-			s.withProviders(ctx, &req)
+			req := engine.SyncRequest{Root: s.Arc.Root, Only: only, Options: opts,
+				OnInterrupted: s.Cfg.Sync.OnInterrupted, Baseline: shield}
+			s.WithProviders(ctx, &req)
 			if resume {
 				req.OnInterrupted = "resume"
 			} else if fresh {
@@ -252,7 +212,7 @@ func (a *app) syncCmd() *cobra.Command {
 			if !a.jsonOut {
 				req.Listen = a.printResult
 			}
-			rep, err := engine.Sync(ctx, req, s.git, s.st)
+			rep, err := engine.Sync(ctx, req, s.Git, s.St)
 			if rep == nil {
 				return err
 			}
@@ -260,7 +220,7 @@ func (a *app) syncCmd() *cobra.Command {
 			// one leaves the archive half updated, and the next run finishes it.
 			var vrep *engine.VerifyReport
 			if verify && err == nil && !rep.Interrupted && rep.Mode != "dry-run" {
-				if vrep, err = engine.Verify(ctx, s.arc.Root, s.git, s.st, engine.VerifyOptions{}); err != nil {
+				if vrep, err = engine.Verify(ctx, s.Arc.Root, s.Git, s.St, engine.VerifyOptions{}); err != nil {
 					return err
 				}
 			}
@@ -273,7 +233,7 @@ func (a *app) syncCmd() *cobra.Command {
 				for _, r := range rep.Results {
 					repos = append(repos, r.Repo)
 				}
-				if named, err = engine.NameSnapshots(ctx, s.arc.Root, tag, repos, s.git, s.st); err != nil {
+				if named, err = engine.NameSnapshots(ctx, s.Arc.Root, tag, repos, s.Git, s.St); err != nil {
 					return err
 				}
 				for _, n := range named {
@@ -301,7 +261,7 @@ func (a *app) syncCmd() *cobra.Command {
 					fmt.Fprintln(a.out, a.styles.OK.Render("✓ ")+i18n.T("tag.done", "name", tag, "count", len(named)-namedFailed))
 				}
 			}
-			a.notifyRun(ctx, s.cfg, rep, vrep)
+			a.notifyRun(ctx, s.Cfg, rep, vrep)
 			switch {
 			case err != nil:
 				return err
@@ -579,8 +539,8 @@ func (a *app) filterMeta(ctx context.Context, repos []core.Repo, language, topic
 	if err != nil {
 		return nil, err
 	}
-	defer s.close()
-	meta, err := s.st.AllRepoMeta(ctx)
+	defer s.Close()
+	meta, err := s.St.AllRepoMeta(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -606,8 +566,8 @@ func (a *app) repos(ctx context.Context, only, status string) ([]core.Repo, erro
 	if err != nil {
 		return nil, err
 	}
-	defer s.close()
-	all, err := s.st.Repos(ctx)
+	defer s.Close()
+	all, err := s.St.Repos(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -44,12 +44,12 @@ func (a *app) repoDirIn(cmd *cobra.Command, args []string) string {
 	if err != nil {
 		return ""
 	}
-	defer s.close()
+	defer s.Close()
 	for _, arg := range args {
 		if strings.HasPrefix(arg, "-") {
 			continue
 		}
-		if _, dir, err := engine.FindRepo(cmd.Context(), s.arc.Root, arg, s.st); err == nil {
+		if _, dir, err := engine.FindRepo(cmd.Context(), s.Arc.Root, arg, s.St); err == nil {
 			return dir
 		}
 	}

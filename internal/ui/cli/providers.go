@@ -17,41 +17,9 @@ import (
 	"github.com/TTox-Tech/chitragit/internal/config"
 	"github.com/TTox-Tech/chitragit/internal/core"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/i18n"
-	"github.com/TTox-Tech/chitragit/internal/platform"
 )
-
-// tokenStore returns the token store in the user config dir.
-func tokenStore() (*engine.AuthStore, error) {
-	dir, err := platform.ConfigDir()
-	if err != nil {
-		return nil, err
-	}
-	return engine.NewAuthStore(dir), nil
-}
-
-// registry builds provider API clients that use the saved tokens.
-func registry(ctx context.Context, cfg *config.Config) *engine.ProviderRegistry {
-	reg := &engine.ProviderRegistry{Hosts: cfg.Providers.Hosts}
-	if dir, err := platform.CacheDir(); err == nil {
-		reg.ETags = engine.ProviderETags(filepath.Join(dir, "http"))
-	}
-	tokens, err := tokenStore()
-	if err != nil {
-		return reg
-	}
-	reg.Token = func(host string) string { return tokens.Lookup(ctx, reg.KindOf(host), host).Value }
-	return reg
-}
-
-// withProviders turns on the API features of a sync: smart skip and the
-// archive guardian.
-func (s *session) withProviders(ctx context.Context, req *engine.SyncRequest) {
-	req.Providers = registry(ctx, s.cfg)
-	req.SmartSkip = s.cfg.Providers.SmartSkip
-	req.Guardian = engine.GuardianOptions{Confirmations: s.cfg.Guardian.RescueConfirmations,
-		AutoBundle: s.cfg.Guardian.AutoBundleRescued, BundlesDir: s.arc.BundlesDir()}
-}
 
 // hostFor turns "github", "codeberg" or a host name into a host.
 func hostFor(name string) string {
@@ -92,7 +60,7 @@ func (a *app) authCmd() *cobra.Command {
 			}
 			a.printWarnings(warnings)
 			host := hostFor(args[0])
-			reg := registry(ctx, cfg)
+			reg := frontend.Registry(ctx, cfg)
 			kind := reg.KindOf(host)
 			if kind == engine.ProviderGeneric {
 				return &core.Error{Category: core.CatConfig, Message: host + " is not a known GitHub, GitLab or Gitea server",
@@ -107,7 +75,7 @@ func (a *app) authCmd() *cobra.Command {
 			if err != nil {
 				return &core.Error{Category: core.CatAuth, Message: "the token did not work: " + core.Message(err)}
 			}
-			store, err := tokenStore()
+			store, err := frontend.TokenStore()
 			if err != nil {
 				return err
 			}
@@ -133,7 +101,7 @@ func (a *app) authCmd() *cobra.Command {
 		Args:  argsN(1, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			host := hostFor(args[0])
-			store, err := tokenStore()
+			store, err := frontend.TokenStore()
 			if err != nil {
 				return err
 			}
@@ -144,7 +112,7 @@ func (a *app) authCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			left := store.Lookup(cmd.Context(), registry(cmd.Context(), cfg).KindOf(host), host)
+			left := store.Lookup(cmd.Context(), frontend.Registry(cmd.Context(), cfg).KindOf(host), host)
 			if a.jsonOut {
 				return a.printJSON(map[string]any{"host": host, "still_from": left.Source + left.Var})
 			}
@@ -171,11 +139,11 @@ func (a *app) authCmd() *cobra.Command {
 				return err
 			}
 			a.printWarnings(warnings)
-			store, err := tokenStore()
+			store, err := frontend.TokenStore()
 			if err != nil {
 				return err
 			}
-			reg := registry(ctx, cfg)
+			reg := frontend.Registry(ctx, cfg)
 			hosts := []string{"github.com", "gitlab.com", "codeberg.org", "gitea.com"}
 			for h := range cfg.Providers.Hosts {
 				hosts = append(hosts, strings.ToLower(h))
@@ -280,63 +248,6 @@ func tokenPage(kind, host string) string {
 	return "https://" + host + "/user/settings/applications"
 }
 
-// cloneOptions builds clone settings from the config. Every new repo goes
-// through the KodeKavach Shield gate; blocked ones are kept in the user
-// data folder, outside the archive.
-func (s *session) cloneOptions() (engine.CloneOptions, error) {
-	shield, err := shieldOptions(s.cfg)
-	if err != nil {
-		return engine.CloneOptions{}, err
-	}
-	return engine.CloneOptions{Root: s.arc.Root, TmpDir: filepath.Join(s.arc.Meta(), "tmp"), Layout: s.cfg.Clone.Layout,
-		Mirror: s.cfg.Clone.Type == "mirror", Timeout: time.Duration(s.cfg.Sync.Timeout), Shield: shield}, nil
-}
-
-// shieldOptions loads what KodeKavach Shield needs: the rules pack (no
-// network: a weekly refresh happens in `audit`) and the quarantine folder.
-func shieldOptions(cfg *config.Config) (*engine.ShieldOptions, error) {
-	dir, err := rulesDir()
-	if err != nil {
-		return nil, err
-	}
-	pack, warn := engine.LoadRules(dir)
-	if pack == nil {
-		return nil, warn
-	}
-	q, err := quarantineDir()
-	if err != nil {
-		return nil, err
-	}
-	return &engine.ShieldOptions{Pack: pack, BlockAt: engine.SevHigh, Quarantine: q,
-		Limits: engine.DefaultLimits(), Policy: shieldPolicy(cfg)}, nil
-}
-
-// quarantineDir is where blocked clones are kept, outside the archive.
-func quarantineDir() (string, error) {
-	data, err := platform.DataDir()
-	if err != nil {
-		return "", &core.Error{Category: core.CatEnvironment, Message: "cannot find the user data folder", Err: err}
-	}
-	return filepath.Join(data, "quarantine"), nil
-}
-
-func shieldPolicy(cfg *config.Config) engine.ShieldPolicy {
-	return engine.ShieldPolicy{Allow: cfg.Shield.Allow, Deny: cfg.Shield.Deny}
-}
-
-// syncOptions is engine.SyncOptions with the KodeKavach Shield sync gate on.
-// syncOptions turns on the sync gate; the Shield options it returns are
-// also what the baseline scan of repos already on disk uses.
-func (s *session) syncOptions() (engine.SyncerOptions, *engine.ShieldOptions, error) {
-	opts := engine.SyncOptions(s.cfg.Sync)
-	shield, err := shieldOptions(s.cfg)
-	if err != nil {
-		return opts, nil, err
-	}
-	opts.Shield = engine.SyncShield(s.git, shield)
-	return opts, shield, nil
-}
-
 func (a *app) followCmd() *cobra.Command {
 	var f engine.Filters
 	var noArchived, noClone bool
@@ -371,8 +282,8 @@ func (a *app) followCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			added, err := s.st.AddSource(ctx, src.String(), f.JSON())
+			defer s.Close()
+			added, err := s.St.AddSource(ctx, src.String(), f.JSON())
 			if err != nil {
 				return err
 			}
@@ -401,16 +312,16 @@ func (a *app) followCmd() *cobra.Command {
 
 // runFollow checks every source, clones new repos and registers them.
 func (a *app) runFollow(ctx context.Context, s *session) error {
-	opts, err := s.cloneOptions()
+	opts, err := s.CloneOptions()
 	if err != nil {
 		return err
 	}
-	rep, err := engine.Follow(ctx, opts, registry(ctx, s.cfg), s.git, s.st)
+	rep, err := engine.Follow(ctx, opts, frontend.Registry(ctx, s.Cfg), s.Git, s.St)
 	if rep == nil {
 		return err
 	}
 	if rep.Cloned > 0 {
-		if _, serr := engine.Scan(ctx, s.arc.Root, s.scanOptions(), s.git, s.st); serr != nil && err == nil {
+		if _, serr := engine.Scan(ctx, s.Arc.Root, s.ScanOptions(), s.Git, s.St); serr != nil && err == nil {
 			err = serr
 		}
 	}
@@ -479,8 +390,8 @@ func (a *app) unfollowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			ok, err := s.st.RemoveSource(cmd.Context(), spec)
+			defer s.Close()
+			ok, err := s.St.RemoveSource(cmd.Context(), spec)
 			if err != nil {
 				return err
 			}
@@ -506,8 +417,8 @@ func (a *app) sourcesCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			list, err := s.st.Sources(cmd.Context())
+			defer s.Close()
+			list, err := s.St.Sources(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -545,19 +456,19 @@ func (a *app) cloneCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			opts, err := s.cloneOptions()
+			defer s.Close()
+			opts, err := s.CloneOptions()
 			if err != nil {
 				return err
 			}
-			rel, err := engine.Clone(ctx, args[0], opts, registry(ctx, s.cfg), s.git, s.st)
+			rel, err := engine.Clone(ctx, args[0], opts, frontend.Registry(ctx, s.Cfg), s.Git, s.St)
 			if err != nil {
 				return err
 			}
 			if rel == "" {
 				return &core.Error{Category: core.CatConfig, Message: "the target folder already exists", Hint: "run `chitragit scan` to register it"}
 			}
-			if _, err := engine.Scan(ctx, s.arc.Root, s.scanOptions(), s.git, s.st); err != nil {
+			if _, err := engine.Scan(ctx, s.Arc.Root, s.ScanOptions(), s.Git, s.St); err != nil {
 				return err
 			}
 			if a.jsonOut {
@@ -599,8 +510,8 @@ func (a *app) setLock(ctx context.Context, path string, locked bool, confirm str
 	if err != nil {
 		return err
 	}
-	defer s.close()
-	r, err := s.st.FindRepo(ctx, path)
+	defer s.Close()
+	r, err := s.St.FindRepo(ctx, path)
 	if err != nil {
 		return err
 	}
@@ -617,7 +528,7 @@ func (a *app) setLock(ctx context.Context, path string, locked bool, confirm str
 			return &usageError{fmt.Errorf("not unlocked: type the repo path exactly (%s), or pass --confirm %s", r.Path, r.Path)}
 		}
 	}
-	if err := s.st.SetLocked(ctx, r.ID, locked); err != nil {
+	if err := s.St.SetLocked(ctx, r.ID, locked); err != nil {
 		return err
 	}
 	if a.jsonOut {
@@ -647,10 +558,10 @@ func (a *app) bundleCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
+			defer s.Close()
 			var repos []core.Repo
 			if rescued {
-				all, err := s.st.Repos(ctx)
+				all, err := s.St.Repos(ctx)
 				if err != nil {
 					return err
 				}
@@ -661,13 +572,13 @@ func (a *app) bundleCmd() *cobra.Command {
 				}
 			}
 			for _, p := range args {
-				r, err := s.st.FindRepo(ctx, p)
+				r, err := s.St.FindRepo(ctx, p)
 				if err != nil {
 					return err
 				}
 				repos = append(repos, r)
 			}
-			results := engine.Bundle(ctx, engine.BundleRequest{Root: s.arc.Root, BundlesDir: s.arc.BundlesDir(), Repos: repos}, s.git, s.st)
+			results := engine.Bundle(ctx, engine.BundleRequest{Root: s.Arc.Root, BundlesDir: s.Arc.BundlesDir(), Repos: repos}, s.Git, s.St)
 			if a.jsonOut {
 				if err := a.printJSON(map[string]any{"schema": jsonSchema, "bundles": results}); err != nil {
 					return err

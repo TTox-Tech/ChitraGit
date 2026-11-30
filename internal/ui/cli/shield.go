@@ -12,6 +12,7 @@ import (
 
 	"github.com/TTox-Tech/chitragit/internal/core"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/i18n"
 )
 
@@ -37,11 +38,11 @@ func (a *app) shieldCmd() *cobra.Command {
 				return err
 			}
 			a.printWarnings(warnings)
-			opts, err := shieldOptions(cfg)
+			opts, err := frontend.ShieldOptions(cfg)
 			if err != nil {
 				return err
 			}
-			rep, err := engine.PreCheck(ctx, args[0], registry(ctx, cfg), opts)
+			rep, err := engine.PreCheck(ctx, args[0], frontend.Registry(ctx, cfg), opts)
 			var skip *engine.PreCheckSkipped
 			if errors.As(err, &skip) {
 				if a.jsonOut {
@@ -104,8 +105,8 @@ func (a *app) shieldDecideCmd(decision string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			r, err := s.st.FindRepo(ctx, args[0])
+			defer s.Close()
+			r, err := s.St.FindRepo(ctx, args[0])
 			if err != nil {
 				return err
 			}
@@ -113,7 +114,7 @@ func (a *app) shieldDecideCmd(decision string) *cobra.Command {
 			if undo {
 				d, reason = "", ""
 			}
-			if err := engine.SetShieldDecision(ctx, s.st, r, d, reason); err != nil {
+			if err := engine.SetShieldDecision(ctx, s.St, r, d, reason); err != nil {
 				return err
 			}
 			if a.jsonOut {
@@ -145,7 +146,7 @@ func (a *app) shieldReleaseCmd() *cobra.Command {
 		Args: argsN(1, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
-			q, err := quarantineDir()
+			q, err := frontend.QuarantineDir()
 			if err != nil {
 				return err
 			}
@@ -174,19 +175,19 @@ func (a *app) shieldReleaseCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			opts, err := s.cloneOptions()
+			defer s.Close()
+			opts, err := s.CloneOptions()
 			if err != nil {
 				return err
 			}
-			rel, err := engine.Release(ctx, e, opts, s.git, s.st)
+			rel, err := engine.Release(ctx, e, opts, s.Git, s.St)
 			if err != nil {
 				return err
 			}
-			if _, err := engine.Scan(ctx, s.arc.Root, s.scanOptions(), s.git, s.st); err != nil {
+			if _, err := engine.Scan(ctx, s.Arc.Root, s.ScanOptions(), s.Git, s.St); err != nil {
 				return err
 			}
-			if err := engine.MarkReleased(ctx, s.st, rel, e); err != nil {
+			if err := engine.MarkReleased(ctx, s.St, rel, e); err != nil {
 				return err
 			}
 			if a.jsonOut {
@@ -211,12 +212,12 @@ func (a *app) shieldStatusCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer s.close()
-			q, err := quarantineDir()
+			defer s.Close()
+			q, err := frontend.QuarantineDir()
 			if err != nil {
 				return err
 			}
-			state, err := engine.ShieldStatus(ctx, s.st, shieldPolicy(s.cfg), q)
+			state, err := engine.ShieldStatus(ctx, s.St, frontend.ShieldPolicy(s.Cfg), q)
 			if err != nil {
 				return err
 			}

@@ -4,12 +4,13 @@ import (
 	"context"
 
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 )
 
 // auditChecks reports KodeKavach's rules pack and the optional external
 // scanners, so users can see what `chitragit audit` will run.
 func (a *app) auditChecks(ctx context.Context, add func(name string, st checkStatus, detail, hint string)) {
-	if dir, err := rulesDir(); err == nil {
+	if dir, err := frontend.RulesDir(); err == nil {
 		pack, warn := engine.LoadRules(dir)
 		switch {
 		case pack == nil:

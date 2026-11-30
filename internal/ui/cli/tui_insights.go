@@ -18,10 +18,10 @@ import (
 var _ tui.Insights = (*localBackend)(nil)
 
 func (b *localBackend) RepoInfo(ctx context.Context, id string) (*engine.RepoInfo, error) {
-	return b.sess().st.RepoInfo(ctx, id)
+	return b.sess().St.RepoInfo(ctx, id)
 }
 
-func (b *localBackend) RepoDir(r core.Repo) string { return engine.RepoDir(b.sess().arc.Root, r) }
+func (b *localBackend) RepoDir(r core.Repo) string { return engine.RepoDir(b.sess().Arc.Root, r) }
 
 func (b *localBackend) RepoGit(ctx context.Context, r core.Repo) (*tui.RepoGit, error) {
 	if r.Missing {
@@ -46,47 +46,47 @@ func (b *localBackend) RepoGit(ctx context.Context, r core.Repo) (*tui.RepoGit, 
 }
 
 func (b *localBackend) RepoHistory(ctx context.Context, id string) ([]engine.RepoRun, error) {
-	return b.sess().st.RepoHistory(ctx, id, 50)
+	return b.sess().St.RepoHistory(ctx, id, 50)
 }
 
 func (b *localBackend) Activity(ctx context.Context, f engine.ActivityFilter) ([]engine.Activity, error) {
-	return b.sess().st.Activity(ctx, f)
+	return b.sess().St.Activity(ctx, f)
 }
 
 func (b *localBackend) staleAfter() time.Duration {
-	return time.Duration(b.sess().cfg.Guardian.StaleAfter)
+	return time.Duration(b.sess().Cfg.Guardian.StaleAfter)
 }
 
 func (b *localBackend) Health(ctx context.Context) (*engine.Health, error) {
-	return b.sess().st.Health(ctx, b.staleAfter())
+	return b.sess().St.Health(ctx, b.staleAfter())
 }
 
 func (b *localBackend) CardRepos(ctx context.Context, card string) ([]string, error) {
-	return b.sess().st.RepoIDs(ctx, card, b.staleAfter())
+	return b.sess().St.RepoIDs(ctx, card, b.staleAfter())
 }
 
 func (b *localBackend) MeasureSizes(ctx context.Context) error {
-	repos, err := b.sess().st.Repos(ctx)
+	repos, err := b.sess().St.Repos(ctx)
 	if err != nil {
 		return err
 	}
-	return engine.MeasureSizes(ctx, b.sess().arc.Root, repos, b.sess().st)
+	return engine.MeasureSizes(ctx, b.sess().Arc.Root, repos, b.sess().St)
 }
 
 func (b *localBackend) SetFavourite(ctx context.Context, ids []string, fav bool) error {
-	return b.sess().st.SetFavourite(ctx, ids, fav)
+	return b.sess().St.SetFavourite(ctx, ids, fav)
 }
 
 func (b *localBackend) AddTags(ctx context.Context, ids, tags []string) error {
-	return b.sess().st.AddTags(ctx, ids, tags)
+	return b.sess().St.AddTags(ctx, ids, tags)
 }
 
 func (b *localBackend) RemoveTags(ctx context.Context, ids, tags []string) error {
-	return b.sess().st.RemoveTags(ctx, ids, tags)
+	return b.sess().St.RemoveTags(ctx, ids, tags)
 }
 
 func (b *localBackend) RepoTags(ctx context.Context) (map[string][]string, error) {
-	return b.sess().st.RepoTags(ctx)
+	return b.sess().St.RepoTags(ctx)
 }
 
 // Open hands a folder or URL to the desktop. The target is passed as one
