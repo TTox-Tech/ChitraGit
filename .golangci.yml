@@ -32,6 +32,23 @@ linters:
             - github.com/muesli/termenv
             - github.com/spf13
             - golang.org/x/term
+        # The desktop app reaches the archive only through the same
+        # packages as the CLI and TUI, never the stores or git directly.
+        desktop-boundary:
+          files:
+            - "**/desktop/**"
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/TTox-Tech/chitragit/desktop
+            - github.com/TTox-Tech/chitragit/internal/engine
+            - github.com/TTox-Tech/chitragit/internal/frontend
+            - github.com/TTox-Tech/chitragit/internal/config
+            - github.com/TTox-Tech/chitragit/internal/core
+            - github.com/TTox-Tech/chitragit/internal/i18n
+            - github.com/TTox-Tech/chitragit/internal/platform
+            - github.com/TTox-Tech/chitragit/internal/version
+            - github.com/wailsapp/wails/v3
     revive:
       rules:
         - name: exported
