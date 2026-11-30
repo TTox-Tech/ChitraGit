@@ -133,17 +133,48 @@ func baselineOne(ctx context.Context, root string, r core.Repo, verdicts map[str
 	return held, true, nil
 }
 
-// Holds returns the reason each held repo is held, by repo id.
-func Holds(ctx context.Context, st *store.Store) (map[string]string, error) {
+// Decisions returns the Shield policy's word on each repo, by repo id:
+// PolicyAllow, PolicyDeny, or nothing. A `shield allow/deny` override wins
+// over the `[shield]` lists.
+func Decisions(ctx context.Context, st *store.Store, repos []core.Repo, policy ShieldPolicy) (map[string]string, error) {
+	overrides, err := st.ShieldOverrides(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, r := range repos {
+		d := policy.Decide(r.Host, r.Owner, r.Name)
+		if o, ok := overrides[r.ID]; ok {
+			d = o.Decision
+		}
+		if d != "" {
+			out[r.ID] = d
+		}
+	}
+	return out, nil
+}
+
+// Holds returns the reason each held repo is held, by repo id: a denied
+// repo, or one whose verdict is block. An allowed repo is never held.
+func Holds(ctx context.Context, st *store.Store, decisions map[string]string) (map[string]string, error) {
 	verdicts, err := st.ShieldVerdicts(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]string{}
 	for id, v := range verdicts {
-		if v.Verdict == string(audit.VerdictBlock) {
+		if v.Verdict == string(audit.VerdictBlock) && decisions[id] != PolicyAllow {
 			out[id] = v.Reason
+		}
+	}
+	for id, d := range decisions {
+		if d == PolicyDeny {
+			out[id] = deniedHold
 		}
 	}
 	return out, nil
 }
+
+// deniedHold is the status reason of a repo the policy denies.
+const deniedHold = "Your KodeKavach Shield policy denies this repo; synced but held: no branch moves and no file changes. " +
+	"See `chitragit shield status`."
