@@ -33,7 +33,7 @@ func (a *app) shieldCmd() *cobra.Command {
 				return err
 			}
 			a.printWarnings(warnings)
-			opts, err := shieldOptions()
+			opts, err := shieldOptions(cfg)
 			if err != nil {
 				return err
 			}
