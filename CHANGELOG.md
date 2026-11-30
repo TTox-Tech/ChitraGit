@@ -84,6 +84,10 @@ milestones M0 to M8, then verify, KodeKavach Shield and the short name `chit`.
   `checksums.txt` and build provenance.
 - Install with Winget (`winget install TTox-Tech.ChitraGit`), Scoop, `install.sh`,
   `install.ps1` or `go install`. The install scripts verify the checksum.
+- Linux packages for x86-64 and ARM64: a `.deb` for Debian, Ubuntu and Raspberry Pi OS
+  (64-bit, so a Raspberry Pi 4 or 5 runs it), an Arch `.pkg.tar.zst`, and the AUR packages
+  `chitragit-bin` and `chitragit`. Each puts `chitragit` and `chit` in `/usr/bin` with shell
+  completions, and every release installs them on x86-64, ARM64 and Arch to check.
 - A docs site with guides and a command and settings reference generated from
   the code: <https://ttox-tech.github.io/ChitraGit/>.
 - Every release is installed with the install scripts on all three OSes and runs
@@ -91,6 +95,15 @@ milestones M0 to M8, then verify, KodeKavach Shield and the short name `chit`.
 
 #### Verify, Shield, retention and the short name
 
+- KodeKavach Shield policy: `[shield] allow` and `deny` take globs over `host/owner/repo`
+  or `owner/repo`. A denied repo is refused before any API call or download; one already
+  on disk is still fetched but held. An allowed repo is trusted: cloned and synced without
+  Shield's checks. Deny wins. `chitragit shield allow|deny <repo>` saves the same decision
+  for one repo of the archive (it wins over config, `--undo` takes it back), `shield
+  release <repo>` shows a quarantined clone's report and, once you agree, moves it with
+  every object into the archive and checks it out, and `shield status` lists the policy,
+  your decisions, held repos and the quarantine. Every decision and release is in the
+  ledger.
 - `chitragit retention` (or `chitragit gc`) shows which old snapshots the new `[retention]`
   settings would remove, and `--apply` removes them and their pins. The newest snapshot of
   each repo, named snapshots, and any snapshot holding the only copy of a commit or tag are

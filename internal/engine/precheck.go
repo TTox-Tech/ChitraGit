@@ -38,6 +38,9 @@ func (e *PreCheckSkipped) Unwrap() error { return audit.ErrIncomplete }
 // without cloning it. It returns a *PreCheckSkipped error when the host has
 // no API or the API cannot answer in full.
 func PreCheck(ctx context.Context, target string, reg *provider.Registry, o *ShieldOptions) (*ShieldReport, error) {
+	if r, ok := targetName(target); ok && o != nil && o.Policy.Decide(r.Host, r.Owner, r.Name) == PolicyDeny {
+		return deniedReport(r), nil
+	}
 	r, err := resolveTarget(ctx, target, reg)
 	if err != nil {
 		return nil, err
