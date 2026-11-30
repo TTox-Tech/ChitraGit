@@ -12,6 +12,7 @@ import (
 
 	"github.com/TTox-Tech/chitragit/internal/core"
 	"github.com/TTox-Tech/chitragit/internal/engine"
+	"github.com/TTox-Tech/chitragit/internal/frontend"
 	"github.com/TTox-Tech/chitragit/internal/i18n"
 )
 
@@ -36,7 +37,7 @@ type SyncScreen struct {
 	req    SyncStart
 	gen    int // run number; messages from older runs are ignored
 	cancel context.CancelFunc
-	gate   *gate
+	gate   *frontend.Gate
 	events chan tea.Msg
 	wg     *sync.WaitGroup
 
@@ -99,7 +100,7 @@ func (m *SyncScreen) Init(*Env) tea.Cmd { return nil }
 func (m *SyncScreen) Busy() bool {
 	return m.state == syncChecking || m.state == syncRunning || m.state == syncStopping
 }
-func (m *SyncScreen) paused() bool { return m.gate != nil && m.gate.isPaused() }
+func (m *SyncScreen) paused() bool { return m.gate != nil && m.gate.Paused() }
 func (m *SyncScreen) clean() bool {
 	return m.counts[engine.Failed]+m.counts[engine.Skipped] == 0 && m.attended == 0
 }
@@ -273,8 +274,8 @@ func (m *SyncScreen) start(req SyncStart, env *Env) tea.Cmd {
 	m.gen++
 	gen := m.gen
 	ctx, cancel := context.WithCancel(env.Ctx)
-	m.cancel, m.gate = cancel, newGate()
-	req.Gate = m.gate.wait
+	m.cancel, m.gate = cancel, frontend.NewGate()
+	req.Gate = m.gate.Wait
 	m.req = req
 	m.state = syncRunning
 	m.scanned, m.report, m.err = nil, nil, nil
@@ -373,11 +374,11 @@ func (m *SyncScreen) finish(msg syncDoneMsg, env *Env) tea.Cmd {
 }
 
 func (m *SyncScreen) togglePause(env *Env) {
-	if m.gate.isPaused() {
-		m.gate.set(false)
+	if m.gate.Paused() {
+		m.gate.Set(false)
 		m.pausedFor += env.Now().Sub(m.pausedAt)
 	} else {
-		m.gate.set(true)
+		m.gate.Set(true)
 		m.pausedAt = env.Now()
 	}
 }
@@ -617,49 +618,6 @@ func (m *SyncScreen) idleView(f Frame) string {
 	f.Zone("btn:s", 2, len(lines), width(b), 1)
 	lines = append(lines, "  "+b)
 	return strings.Join(lines, "\n")
-}
-
-// gate pauses a run between repos. Repos already running finish.
-type gate struct {
-	mu     sync.Mutex
-	paused bool
-	resume chan struct{}
-}
-
-func newGate() *gate { return &gate{resume: make(chan struct{})} }
-
-func (g *gate) isPaused() bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.paused
-}
-
-func (g *gate) set(paused bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if paused == g.paused {
-		return
-	}
-	g.paused = paused
-	if !paused {
-		close(g.resume)
-		g.resume = make(chan struct{})
-	}
-}
-
-func (g *gate) wait(ctx context.Context) error {
-	g.mu.Lock()
-	paused, ch := g.paused, g.resume
-	g.mu.Unlock()
-	if !paused {
-		return ctx.Err()
-	}
-	select {
-	case <-ch:
-		return ctx.Err()
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
 
 // checkInterrupted looks for an interrupted sync when the app starts.
