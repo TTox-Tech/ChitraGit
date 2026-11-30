@@ -207,7 +207,7 @@ func TestBaselineAfterUpgrade(t *testing.T) {
 	if err != nil || brep.Judged != 1 || len(brep.Blocked) != 0 {
 		t.Fatalf("baseline after the fix: %+v %v", brep, err)
 	}
-	if holds, _ := Holds(ctx, st); len(holds) != 0 {
+	if holds, _ := Holds(ctx, st, nil); len(holds) != 0 {
 		t.Errorf("still held: %v", holds)
 	}
 }

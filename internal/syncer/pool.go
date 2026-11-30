@@ -42,6 +42,9 @@ type Job struct {
 	// it is fetched and its refs are kept, but no branch moves and no file
 	// is written. Bare repos have no files and are not held.
 	Hold string
+	// Trusted repos are synced without the Shield hook: the user allowed
+	// them with `[shield] allow` or `shield allow` (CG-42.9).
+	Trusted bool
 }
 
 // Result is what happened to one repo.
@@ -217,7 +220,7 @@ func (p *pool) syncOne(ctx context.Context, job Job) (res Result) {
 	// Its own timeout still bounds it, and a second Ctrl+C exits at once.
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), p.opts.Timeout)
 	defer cancel()
-	s := &repoSync{git: p.git, dir: job.Dir, opts: &p.opts, res: &res, stop: ctx, hold: job.Hold}
+	s := &repoSync{git: p.git, dir: job.Dir, opts: &p.opts, res: &res, stop: ctx, hold: job.Hold, trusted: job.Trusted}
 	s.phase = func(name string) { p.emit(Event{Kind: PhaseChanged, Repo: job.Repo, Phase: name}) }
 	s.limited = func() {
 		limited = true
