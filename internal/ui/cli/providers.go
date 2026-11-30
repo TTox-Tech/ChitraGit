@@ -303,12 +303,25 @@ func shieldOptions(cfg *config.Config) (*engine.ShieldOptions, error) {
 	if pack == nil {
 		return nil, warn
 	}
+	q, err := quarantineDir()
+	if err != nil {
+		return nil, err
+	}
+	return &engine.ShieldOptions{Pack: pack, BlockAt: engine.SevHigh, Quarantine: q,
+		Limits: engine.DefaultLimits(), Policy: shieldPolicy(cfg)}, nil
+}
+
+// quarantineDir is where blocked clones are kept, outside the archive.
+func quarantineDir() (string, error) {
 	data, err := platform.DataDir()
 	if err != nil {
-		return nil, &core.Error{Category: core.CatEnvironment, Message: "cannot find the user data folder", Err: err}
+		return "", &core.Error{Category: core.CatEnvironment, Message: "cannot find the user data folder", Err: err}
 	}
-	return &engine.ShieldOptions{Pack: pack, BlockAt: engine.SevHigh, Quarantine: filepath.Join(data, "quarantine"),
-		Limits: engine.DefaultLimits(), Policy: engine.ShieldPolicy{Allow: cfg.Shield.Allow, Deny: cfg.Shield.Deny}}, nil
+	return filepath.Join(data, "quarantine"), nil
+}
+
+func shieldPolicy(cfg *config.Config) engine.ShieldPolicy {
+	return engine.ShieldPolicy{Allow: cfg.Shield.Allow, Deny: cfg.Shield.Deny}
 }
 
 // syncOptions is engine.SyncOptions with the KodeKavach Shield sync gate on.
