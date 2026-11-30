@@ -84,6 +84,10 @@ milestones M0 to M8, then verify, KodeKavach Shield and the short name `chit`.
   `checksums.txt` and build provenance.
 - Install with Winget (`winget install TTox-Tech.ChitraGit`), Scoop, `install.sh`,
   `install.ps1` or `go install`. The install scripts verify the checksum.
+- Linux packages for x86-64 and ARM64: a `.deb` for Debian, Ubuntu and Raspberry Pi OS
+  (64-bit, so a Raspberry Pi 4 or 5 runs it), an Arch `.pkg.tar.zst`, and the AUR packages
+  `chitragit-bin` and `chitragit`. Each puts `chitragit` and `chit` in `/usr/bin` with shell
+  completions, and every release installs them on x86-64, ARM64 and Arch to check.
 - A docs site with guides and a command and settings reference generated from
   the code: <https://ttox-tech.github.io/ChitraGit/>.
 - Every release is installed with the install scripts on all three OSes and runs
