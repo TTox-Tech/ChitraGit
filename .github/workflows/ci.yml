@@ -104,6 +104,7 @@ jobs:
       - name: Check every archive has an SBOM
         run: |
           for a in dist/*.tar.gz dist/*.zip; do
+            case "$a" in *_source.tar.gz) continue ;; esac
             jq -e '.spdxVersion and (.packages | length > 0)' "$a.sbom.json" > /dev/null || { echo "no SBOM for $a"; exit 1; }
             grep -q " $(basename "$a").sbom.json$" dist/checksums.txt || { echo "$a.sbom.json is not in checksums.txt"; exit 1; }
           done
@@ -111,6 +112,24 @@ jobs:
         run: |
           tar -xzf dist/chitragit_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" chitragit
           "$RUNNER_TEMP/chitragit" version
+      - name: Check the deb and Arch packages
+        run: |
+          for arch in amd64 arm64; do
+            deb="$(ls dist/chitragit_*_"$arch".deb)"
+            [ "$(dpkg-deb -f "$deb" Architecture)" = "$arch" ] || { echo "$deb: wrong architecture"; exit 1; }
+            dpkg-deb -f "$deb" Depends | grep -qx git || { echo "$deb: should depend on git"; exit 1; }
+            dpkg-deb -c "$deb" | grep '/usr/bin/chit -> chitragit$' > /dev/null || { echo "$deb: no chit link"; exit 1; }
+            grep -q " $(basename "$deb")$" dist/checksums.txt || { echo "$deb is not in checksums.txt"; exit 1; }
+          done
+          for arch in x86_64 aarch64; do
+            pkg="$(ls dist/chitragit-*-"$arch".pkg.tar.zst)"
+            tar --zstd -xOf "$pkg" .PKGINFO | grep -x "arch = $arch" > /dev/null || { echo "$pkg: wrong arch"; exit 1; }
+            tar --zstd -xOf "$pkg" .PKGINFO | grep -x "depend = git" > /dev/null || { echo "$pkg: should depend on git"; exit 1; }
+            grep -q " $(basename "$pkg")$" dist/checksums.txt || { echo "$pkg is not in checksums.txt"; exit 1; }
+          done
+          sudo apt-get install -y ./dist/chitragit_*_amd64.deb
+          chitragit version
+          chit version
       - name: Check the package manifest scripts
         run: |
           printf 'aa  chitragit_9.9.9_windows_amd64.zip\nbb  chitragit_9.9.9_windows_arm64.zip\n' > "$RUNNER_TEMP/sums.txt"
