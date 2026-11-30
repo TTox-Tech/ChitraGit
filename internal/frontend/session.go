@@ -193,14 +193,14 @@ func (s *Session) CloneOptions() (engine.CloneOptions, error) {
 }
 
 // SyncOptions is engine.SyncOptions with the KodeKavach Shield sync gate
-// on. The Shield options it returns are also what the baseline scan of
-// repos already on disk uses.
-func (s *Session) SyncOptions() (engine.SyncerOptions, *engine.ShieldOptions, error) {
+// on, run with git. The Shield options it returns are also what the
+// baseline scan of repos already on disk uses.
+func (s *Session) SyncOptions(git *engine.GitRunner) (engine.SyncerOptions, *engine.ShieldOptions, error) {
 	opts := engine.SyncOptions(s.Cfg.Sync)
 	shield, err := ShieldOptions(s.Cfg)
 	if err != nil {
 		return opts, nil, err
 	}
-	opts.Shield = engine.SyncShield(s.Git, shield)
+	opts.Shield = engine.SyncShield(git, shield)
 	return opts, shield, nil
 }

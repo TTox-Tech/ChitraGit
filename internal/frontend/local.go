@@ -171,7 +171,9 @@ func (l *Local) Sync(ctx context.Context, req SyncStart, listen func(SyncUpdate)
 	}
 	listen(SyncUpdate{Scanned: rep})
 
-	opts, shield, err := s.SyncOptions()
+	// The session is read-only and has no git of its own, so the Shield
+	// gate must use the runner found above.
+	opts, shield, err := s.SyncOptions(git)
 	if err != nil {
 		return nil, err
 	}
