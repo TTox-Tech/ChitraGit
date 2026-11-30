@@ -96,3 +96,64 @@ main .sub { color: var(--muted); margin: 0 0 24px; }
 .card code { color: var(--aasmani); }
 .problem { border-color: var(--sindoor); }
 .problem strong { color: var(--sindoor); }
+.muted { color: var(--muted); }
+.notice { border-color: var(--amber); margin-bottom: 16px; }
+
+.stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.stat {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 10px 16px;
+  min-width: 110px;
+}
+.stat .value { font-weight: 600; font-size: 18px; }
+.stat .label { color: var(--muted); font-size: 12px; }
+.stat.warn .value { color: var(--amber); }
+.stat.bad .value { color: var(--sindoor); }
+
+.toolbar { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.toolbar input[type="search"] {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 6px 10px;
+  width: 280px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.toolbar input:focus-visible { outline: 2px solid var(--neel); outline-offset: 1px; }
+.toolbar label { color: var(--muted); cursor: pointer; }
+.toolbar input[type="checkbox"] { accent-color: var(--neel); }
+
+table.repos { width: 100%; border-collapse: collapse; }
+table.repos th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--rule);
+  padding: 6px 10px;
+}
+table.repos td { padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.repos td.path { font-weight: 600; -webkit-user-select: text; user-select: text; }
+table.repos td.reason { color: var(--muted); }
+
+.pill { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; border: 1px solid currentColor; }
+.pill.ok { color: var(--sage); }
+.pill.warn { color: var(--amber); }
+.pill.bad { color: var(--sindoor); }
+
+.badge {
+  margin-left: 8px;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.badge.rescued { color: var(--aasmani); border-color: var(--aasmani); }
+.badge.fav { margin: 0 6px 0 0; border: 0; padding: 0; color: var(--aasmani); }
