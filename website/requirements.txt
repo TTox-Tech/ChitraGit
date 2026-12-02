@@ -1,5 +1,5 @@
 mkdocs==1.6.1
-mkdocs-material==9.8.0
+mkdocs-material==9.8.2
 # Indirect (via requests), held above versions with known advisories.
-certifi>=2026.10.23
+certifi>=2026.11.20
 idna>=3.20
