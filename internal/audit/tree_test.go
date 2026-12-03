@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
 )
 
 // treeFile is one entry of a hand-built tree: git's porcelain refuses most
@@ -270,7 +269,8 @@ func FuzzTreeName(f *testing.F) {
 	})
 }
 
-// The plan's budget: a 5,000-file tree is inspected in under 200 ms.
+// A 5,000-file tree is inspected in full. Its speed budget (200 ms) is
+// measured by BenchmarkInspectTree in internal/perf, base against PR.
 func TestInspectTreeFiveThousandFiles(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow")
@@ -292,23 +292,11 @@ func TestInspectTreeFiveThousandFiles(t *testing.T) {
 	}
 	gitIn(t, dir, "", "add", "-A")
 	gitIn(t, dir, "", "commit", "-q", "-m", "big")
-	commit := "HEAD"
-	best := time.Hour
-	for range 3 {
-		start := time.Now()
-		rep, err := InspectTree(context.Background(), r, "r1", "me/big", dir, commit)
-		if err != nil {
-			t.Fatal(err)
-		}
-		best = min(best, time.Since(start))
-		if rep.Stats.Files != 5001 {
-			t.Fatalf("files = %d", rep.Stats.Files)
-		}
+	rep, err := InspectTree(context.Background(), r, "r1", "me/big", dir, "HEAD")
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("5,001 files inspected in %v", best)
-	// The budget is 200 ms on a normal build; the race detector and shared
-	// CI machines are several times slower, so the test fails at 1 s.
-	if best > time.Second {
-		t.Errorf("inspecting 5,001 files took %v, budget 200 ms", best)
+	if rep.Stats.Files != 5001 {
+		t.Fatalf("files = %d", rep.Stats.Files)
 	}
 }
