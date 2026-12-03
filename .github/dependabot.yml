@@ -9,6 +9,11 @@ updates:
     groups:
       go:
         patterns: ["*"]
+    ignore:
+      # x/ansi 0.12 drops Style methods that x/cellbuf (used by lipgloss) still calls.
+      # Lift this once a cellbuf release builds against it.
+      - dependency-name: github.com/charmbracelet/x/ansi
+        versions: [">= 0.12.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
